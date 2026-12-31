@@ -21,11 +21,13 @@
 | Компонент | Версия |
 |-----------|--------|
 | C++ | 17 |
-| Qt | 5.15+ (рекомендуется) или 6.5+ |
+| Qt | 6.12.1 (`Core`, `Gui`, `Widgets`, `Svg`; `Test` для тестов) |
 | CMake | 3.16+ (для сборки через CMake) |
 | Компилятор | Clang / GCC / MSVC с поддержкой C++17 |
 
-На **macOS (Apple Silicon)** kit Qt 5.15 `clang_64` собирает бинарник **x86_64** (через Rosetta). Нативная **arm64** сборка — через Qt 6.5+.
+Сборка в репозитории проверена на **Qt 6.12.1** (macOS, arm64). Для `Svg`
+используется модуль Qt Svg; в статическом варианте он собирается вместе с
+`qtbase` (см. варианты сборки ниже).
 
 ## Структура проекта
 
@@ -34,7 +36,7 @@ VTM/
 ├── CMakeLists.txt              # Корневой CMake-проект (VTM + тесты)
 ├── README.md
 ├── vmt-web/                    # Веб-клиент (Vite + React); https://dvdemon.github.io/VTM/
-├── .github/workflows/          # CI: vmt-web (Pages), desktop-qt5152 (macOS + Windows)
+├── .github/workflows/          # CI: vmt-web (Pages), desktop-qt612 (macOS + Windows)
 ├── documentation/              # Спецификация, ADR, Structurizr
 ├── docs/                       # Документация и скриншоты
 ├── tests/                      # Unit-тесты (Qt Test)
@@ -66,31 +68,28 @@ VTM/
 
 ## Сборка
 
-### Qt Creator (рекомендуется)
+Поддерживаются два варианта сборки:
 
-1. Откройте `VirtualTuringMachine/VirtualTuringMachine.pro`.
-2. Выберите kit:
-   - **Qt 6.5+ for macOS** — нативная arm64 на Apple Silicon;
-   - **Qt 5.15.2 clang_64** — классическая сборка (x86_64 на Mac).
-3. **Сборка → Собрать** (⌘B).
+| Вариант | Qt | Результат |
+|---|---|---|
+| **Динамическая** | установленный Qt 6.12.1 (`Core`, `Gui`, `Widgets`, `Svg`, `Test`) | `build/VirtualTuringMachine/VTM.app`; Qt подключается как frameworks |
+| **Статическая** | отдельный Qt 6.12.1, собранный из исходников (`qtbase` + `qtsvg`) | `build-static/VirtualTuringMachine/VTM.app`; независимый от установленного Qt бандл |
 
-Каталоги сборки Qt Creator (`build-VirtualTuringMachine-*`) в git не попадают.
+### Qt Creator
+
+1. Откройте корневой `CMakeLists.txt`.
+2. Выберите kit **Qt 6.12.1 for macOS**.
+3. Для динамической сборки используйте каталог `build`, для статической — `build-static` и укажите `CMAKE_PREFIX_PATH=$HOME/Qt/6.12.1/macos-static`.
+4. **Сборка → Собрать** (⌘B).
+
+Каталоги сборки (`build*`) в git не попадают.
 
 ### qmake (командная строка)
 
-**Qt 6 (macOS, arm64):**
+Проект `.pro` синхронизирован с CMake-версией и подключает Qt Svg:
 
 ```bash
-export PATH="$HOME/Qt/6.5.2/macos/bin:$PATH"
-cd VirtualTuringMachine
-qmake VirtualTuringMachine.pro CONFIG+=release
-make -j$(sysctl -n hw.ncpu)
-```
-
-**Qt 5.15 (macOS):**
-
-```bash
-export PATH="$HOME/Qt/5.15.2/clang_64/bin:$PATH"
+export PATH="$HOME/Qt/6.12.1/macos/bin:$PATH"
 cd VirtualTuringMachine
 qmake VirtualTuringMachine.pro CONFIG+=release
 make -j$(sysctl -n hw.ncpu)
@@ -98,19 +97,27 @@ make -j$(sysctl -n hw.ncpu)
 
 Результат: `VirtualTuringMachine/VirtualTuringMachine.app`.
 
-### CMake
+### Вариант 1. Динамическая сборка (CMake, Qt 6.12.1)
+
+Использует установленный Qt с динамическими frameworks. Подходит для разработки
+и локального запуска; для переноса `.app` на другой Mac нужен `macdeployqt`,
+чтобы упаковать frameworks и плагины внутрь бандла.
 
 ```bash
-# Qt 5.15 (путь подставьте свой)
-export QTDIR="$HOME/Qt/5.15.2/clang_64"
+export QTDIR="$HOME/Qt/6.12.1/macos"
 
-cmake -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j$(sysctl -n hw.ncpu)
+cmake -B build -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$QTDIR"
+cmake --build build -j"$(sysctl -n hw.ncpu)"
+ctest --test-dir build --output-on-failure
 ```
 
-Результат: `build/VirtualTuringMachine/VTM.app` (цель `VTM`, ядро — статическая библиотека `vtm_core`).
+Результат: `build/VirtualTuringMachine/VTM.app` (цель `VTM`, ядро — внутренняя
+статическая библиотека `vtm_core`, но сам Qt подключён динамически).
 
-На Apple Silicon с Qt 5.15 CMake автоматически выставляет `CMAKE_OSX_ARCHITECTURES=x86_64`.
+Если `CMAKE_PREFIX_PATH` не задан, CMake на macOS сам ищет свежий Qt в
+`~/Qt/6.*/macos`; для воспроизводимости лучше задавать путь явно.
 
 Опции CMake:
 
@@ -124,7 +131,7 @@ cmake --build build -j$(sysctl -n hw.ncpu)
 cmake -B build -DBUILD_TESTS=OFF
 ```
 
-### Статическая сборка Qt 6 (macOS)
+### Вариант 2. Статическая сборка Qt 6 (macOS)
 
 Установленный Qt-дистрибутив содержит только динамические frameworks, поэтому
 для статической линковки нужен отдельный статический Qt, собранный из
@@ -221,11 +228,11 @@ cd build && ctest -R "test_machine_serialization|test_pathfinder" --output-on-fa
 
 ## Сборка и релизы на GitHub (macOS / Windows)
 
-Workflow [`.github/workflows/desktop-qt5152.yml`](.github/workflows/desktop-qt5152.yml):
+Workflow [`.github/workflows/desktop-qt612.yml`](.github/workflows/desktop-qt612.yml):
 
 | Событие | Результат |
 |---------|-----------|
-| Push / PR в `main` (изменения в `VirtualTuringMachine/`) | Параллельная сборка **macOS** и **Windows** (Qt **5.15.2**), zip в артефактах Actions |
+| Push / PR в `main` (изменения в `VirtualTuringMachine/`) | Параллельная сборка **macOS** и **Windows** (Qt **6.12.1**), zip в артефактах Actions |
 | Push тега `v*` (например `v1.0.0`) | [GitHub Release](https://github.com/DVDemon/VTM/releases) с zip в блоке **Assets** (macOS + Windows) |
 
 Локально опубликовать релиз со ссылками на сборки:
@@ -245,19 +252,19 @@ git push origin v1.0.0
    git tag v1.0.1
    git push origin v1.0.1
    ```
-2. **Дозалить сборки в существующий [v1.0.0](https://github.com/DVDemon/VTM/releases/tag/v1.0.0):** Actions → **Desktop (Qt 5.15.2)** → **Run workflow** → включить **publish_release**, указать **release_tag** `v1.0.0` (соберёт текущий `main` и загрузит zip в этот релиз).
+2. **Дозалить сборки в существующий [v1.0.0](https://github.com/DVDemon/VTM/releases/tag/v1.0.0):** Actions → **Desktop (Qt 6.12.1)** → **Run workflow** → включить **publish_release**, указать **release_tag** `v1.0.0` (соберёт текущий `main` и загрузит zip в этот релиз).
 3. **Пересоздать тег** (если релиз можно удалить): удалить тег/релиз на GitHub, затем `git tag v1.0.0` на HEAD и `git push origin v1.0.0`.
 
 Артефакты:
 
 | Платформа | Архив | Содержимое |
 |-----------|--------|------------|
-| macOS | `VTM-<version>-macOS-Qt5.15.2-x86_64.zip` | `VTM.app` (`macdeployqt`) |
-| Windows | `VTM-<version>-Windows-Qt5.15.2-x64.zip` | `VTM.exe` + Qt DLL (`windeployqt`) |
+| macOS | `VTM-<version>-macOS-Qt6.12.1.zip` | `VTM.app` (`macdeployqt`) |
+| Windows | `VTM-<version>-Windows-Qt6.12.1-x64.zip` | `VTM.exe` + Qt DLL (`windeployqt`) |
 
-macOS: kit **x86_64** (Rosetta на Apple Silicon); нативный arm64 — Qt 6.5+ (см. «Зависимости»). Windows: **MSVC 2019 64-bit**, runner `windows-latest`.
+macOS: Qt **6.12.1** (`clang_64`, deployment target 14.4); Windows: Qt **6.12.1** (**MSVC 2022 64-bit**), runner `windows-latest`.
 
-Скачать сборку без тега: **Actions** → **Desktop (Qt 5.15.2)** → артефакты `VTM-macos-qt5152-x86_64` / `VTM-windows-qt5152-x64`.
+Скачать сборку без тега: **Actions** → **Desktop (Qt 6.12.1)** → артефакты `VTM-macos-qt612` / `VTM-windows-qt612-x64`.
 
 ## Запуск
 
@@ -289,9 +296,9 @@ open build/VirtualTuringMachine/VTM.app
 | `PATH` | Добавьте `$QTDIR/bin` для вызова `qmake` из терминала |
 | `QT_QPA_PLATFORM` | `offscreen` — для запуска тестов без GUI (macOS/Linux) |
 
-Пример для Qt 5.15 на macOS:
+Пример для Qt 6.12.1 на macOS:
 
 ```bash
-export QTDIR="$HOME/Qt/5.15.2/clang_64"
+export QTDIR="$HOME/Qt/6.12.1/macos"
 export PATH="$QTDIR/bin:$PATH"
 ```

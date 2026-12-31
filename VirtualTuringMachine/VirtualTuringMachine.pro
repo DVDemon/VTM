@@ -6,6 +6,7 @@
 
 QT += core gui
 QT += widgets
+QT += svg
 CONFIG += app_bundle
 
 macx: QMAKE_INFO_PLIST = MyAppInfo.plist
@@ -39,6 +40,7 @@ SOURCES += \
     diagrambezier.cpp \
     vmttheme.cpp \
     vmticons.cpp \
+    vmtdialog.cpp \
     pathfinder.cpp \
     uicanvas.cpp \
     VMTAlphabit.cpp \
@@ -96,6 +98,7 @@ HEADERS  += \
     diagrambezier.h \
     vmttheme.h \
     vmticons.h \
+    vmtdialog.h \
     pathfinder.h \
     statecontroller.h \
     uistate.h \

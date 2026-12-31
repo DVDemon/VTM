@@ -1,9 +1,9 @@
-# Build VTM desktop (Qt 5.15.2) for macOS and Windows; publish zips on version tags.
+# Build VTM desktop (Qt 6.12.1) for macOS and Windows; publish zips on version tags.
 #
 # CI: push/PR when desktop sources change.
 # Release: push tag v* (e.g. v1.0.0) → both zips attached to GitHub Releases.
 
-name: Desktop (Qt 5.15.2)
+name: Desktop (Qt 6.12.1)
 
 on:
   push:
@@ -13,13 +13,13 @@ on:
       - 'VirtualTuringMachine/**'
       - 'CMakeLists.txt'
       - 'tests/**'
-      - '.github/workflows/desktop-qt5152.yml'
+      - '.github/workflows/desktop-qt612.yml'
   pull_request:
     paths:
       - 'VirtualTuringMachine/**'
       - 'CMakeLists.txt'
       - 'tests/**'
-      - '.github/workflows/desktop-qt5152.yml'
+      - '.github/workflows/desktop-qt612.yml'
   workflow_dispatch:
     inputs:
       release_tag:
@@ -33,15 +33,15 @@ on:
         default: false
 
 concurrency:
-  group: desktop-qt5152-${{ github.ref }}
+  group: desktop-qt612-${{ github.ref }}
   cancel-in-progress: true
 
 env:
-  QT_VERSION: '5.15.2'
+  QT_VERSION: '6.12.1'
 
 jobs:
   build-macos:
-    name: macOS x86_64
+    name: macOS
     runs-on: macos-14
     steps:
       - uses: actions/checkout@v4
@@ -56,7 +56,7 @@ jobs:
           modules: ''
           install-deps: true
           cache: true
-          cache-key-prefix: vtm-qt-5152-macos
+          cache-key-prefix: vtm-qt-612-macos
 
       - name: Configure CMake
         run: |
@@ -64,8 +64,7 @@ jobs:
             -DCMAKE_BUILD_TYPE=Release \
             -DBUILD_TESTS=OFF \
             -DCMAKE_PREFIX_PATH="${QT_ROOT_DIR}" \
-            -DCMAKE_OSX_ARCHITECTURES=x86_64 \
-            -DCMAKE_OSX_DEPLOYMENT_TARGET=10.13
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4
 
       - name: Build VTM
         run: cmake --build build --target VTM --config Release -j "$(sysctl -n hw.logicalcpu)"
@@ -95,14 +94,14 @@ jobs:
           else
             VERSION="dev-${GITHUB_SHA::7}"
           fi
-          ZIP="dist/VTM-${VERSION}-macOS-Qt${QT_VERSION}-x86_64.zip"
+          ZIP="dist/VTM-${VERSION}-macOS-Qt${QT_VERSION}.zip"
           ditto -c -k --keepParent "${{ steps.app.outputs.path }}" "$ZIP"
           tee -a "$GITHUB_OUTPUT" <<< "zip=$ZIP"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VTM-macos-qt5152-x86_64
+          name: VTM-macos-qt612
           path: 'dist/*.zip'
           if-no-files-found: error
           retention-days: 14
@@ -119,11 +118,11 @@ jobs:
           version: ${{ env.QT_VERSION }}
           host: windows
           target: desktop
-          arch: win64_msvc2019_64
+          arch: win64_msvc2022_64
           modules: ''
           install-deps: true
           cache: true
-          cache-key-prefix: vtm-qt-5152-windows
+          cache-key-prefix: vtm-qt-612-windows
 
       - name: Configure CMake
         shell: pwsh
@@ -180,7 +179,7 @@ jobs:
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: VTM-windows-qt5152-x64
+          name: VTM-windows-qt612-x64
           path: 'dist/*.zip'
           if-no-files-found: error
           retention-days: 14
@@ -241,12 +240,12 @@ jobs:
           cat > "$BODY_FILE" <<EOF
           ## Скачать
 
-          Сборка **Qt 5.15.2** (workflow [Desktop (Qt 5.15.2)](https://github.com/${{ github.repository }}/actions/workflows/desktop-qt5152.yml), run #${{ github.run_number }}).
+          Сборка **Qt 6.12.1** (workflow [Desktop (Qt 6.12.1)](https://github.com/${{ github.repository }}/actions/workflows/desktop-qt612.yml), run #${{ github.run_number }}).
 
           | Платформа | Архив в Assets |
           |-----------|----------------|
-          | macOS x86_64 | VTM-*-macOS-Qt5.15.2-x86_64.zip (VTM.app) |
-          | Windows x64 | VTM-*-Windows-Qt5.15.2-x64.zip (VTM.exe + Qt DLL) |
+          | macOS | VTM-*-macOS-Qt6.12.1.zip (VTM.app) |
+          | Windows x64 | VTM-*-Windows-Qt6.12.1-x64.zip (VTM.exe + Qt DLL) |
           EOF
           if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
             echo "Release $TAG exists — uploading assets"
