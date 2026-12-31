@@ -34,7 +34,9 @@ on:
 
 concurrency:
   group: desktop-qt612-${{ github.ref }}
-  cancel-in-progress: true
+  # Only supersede pull-request runs. A push to main/release should finish
+  # even if another event arrives while it is running.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   QT_VERSION: '6.12.1'
@@ -42,18 +44,22 @@ env:
 jobs:
   build-macos:
     name: macOS
-    runs-on: macos-14
+    runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
 
       - name: Install Qt ${{ env.QT_VERSION }}
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: mac
           target: desktop
           arch: clang_64
           modules: ''
+          # aqtinstall 3.3.0 from PyPI predates the Qt 6.12 repository layout.
+          # Pin the commit that adds Qt 6.12 support (independently versioned
+          # extensions and the split per-architecture repositories).
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4'
           install-deps: true
           cache: true
           cache-key-prefix: vtm-qt-612-macos
@@ -113,13 +119,14 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install Qt ${{ env.QT_VERSION }}
-        uses: jurplel/install-qt-action@v4
+        uses: jurplel/install-qt-action@v4.5.0
         with:
           version: ${{ env.QT_VERSION }}
           host: windows
           target: desktop
           arch: win64_msvc2022_64
           modules: ''
+          aqtsource: 'git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4'
           install-deps: true
           cache: true
           cache-key-prefix: vtm-qt-612-windows

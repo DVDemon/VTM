@@ -230,6 +230,10 @@ cd build && ctest -R "test_machine_serialization|test_pathfinder" --output-on-fa
 
 Workflow [`.github/workflows/desktop-qt612.yml`](.github/workflows/desktop-qt612.yml):
 
+Для установки Qt 6.12.1 используется `install-qt-action@v4.5.0` с закреплённым
+коммитом `aqtinstall`, поддерживающим новый формат репозитория Qt 6.12
+(версия `aqtinstall 3.3.0` из PyPI его ещё не поддерживает).
+
 | Событие | Результат |
 |---------|-----------|
 | Push / PR в `main` (изменения в `VirtualTuringMachine/`) | Параллельная сборка **macOS** и **Windows** (Qt **6.12.1**), zip в артефактах Actions |
