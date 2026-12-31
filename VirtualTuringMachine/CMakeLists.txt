@@ -28,6 +28,14 @@ set(CMAKE_INCLUDE_CURRENT_DIR ON)
 find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets)
 find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets)
 
+get_target_property(_vtm_qt_core_type Qt${QT_VERSION_MAJOR}::Core TYPE)
+if(_vtm_qt_core_type STREQUAL "STATIC_LIBRARY")
+  set(VTM_QT_STATIC ON)
+else()
+  set(VTM_QT_STATIC OFF)
+endif()
+message(STATUS "VTM: Qt ${Qt${QT_VERSION_MAJOR}_VERSION} (${_vtm_qt_core_type})")
+
 if(APPLE)
   get_target_property(_qt_core_location Qt${QT_VERSION_MAJOR}::Core LOCATION)
   if(_qt_core_location)
@@ -81,6 +89,21 @@ else()
 endif()
 
 target_link_libraries(${PROJECT_NAME} PRIVATE vtm_core)
+
+if(VTM_QT_STATIC AND QT_VERSION_MAJOR EQUAL 6)
+  if(APPLE)
+    # Dynamically loaded plugins are unavailable in a static Qt build.
+    # Import the platform, style and image format plugins used by the app.
+    qt_import_plugins(
+      ${PROJECT_NAME}
+      NO_DEFAULT
+      INCLUDE
+        Qt6::QCocoaIntegrationPlugin
+        Qt6::QMacStylePlugin
+        Qt6::QGifPlugin
+        Qt6::QICOPlugin)
+  endif()
+endif()
 
 if(MSVC)
   target_compile_options(${PROJECT_NAME} PRIVATE /utf-8)

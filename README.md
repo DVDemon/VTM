@@ -124,6 +124,51 @@ cmake --build build -j$(sysctl -n hw.ncpu)
 cmake -B build -DBUILD_TESTS=OFF
 ```
 
+### Статическая сборка Qt 6 (macOS)
+
+Установленный Qt-дистрибутив содержит только динамические frameworks, поэтому
+для статической линковки нужен отдельный статический Qt, собранный из
+исходников. Приложению нужны только модули `Core`, `Gui`, `Widgets` и `Test`
+(тесты), поэтому достаточно `qtbase`.
+
+```bash
+# Исходники и сборка вне исходного дерева проекта
+mkdir -p ~/Qt/src && cd ~/Qt/src
+curl -LO https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz
+tar -xf qtbase-everywhere-src-6.12.1.tar.xz
+
+mkdir -p ~/Qt/build-qtbase-6.12.1-static && cd ~/Qt/build-qtbase-6.12.1-static
+~/Qt/src/qtbase-everywhere-src-6.12.1/configure \
+  -static -release -no-framework \
+  -prefix "$HOME/Qt/6.12.1/macos-static" \
+  -nomake examples -nomake tests \
+  -platform macx-clang \
+  CMAKE_OSX_ARCHITECTURES=arm64 \
+  CMAKE_OSX_DEPLOYMENT_TARGET=14.4
+cmake --build . --parallel "$(sysctl -n hw.ncpu)"
+cmake --install .
+```
+
+Сборка проекта со статическим Qt (обязательно отдельная директория):
+
+```bash
+cmake -B build-static -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_PREFIX_PATH="$HOME/Qt/6.12.1/macos-static" \
+  -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4
+cmake --build build-static -j"$(sysctl -n hw.ncpu)"
+ctest --test-dir build-static --output-on-failure
+```
+
+В статической сборке CMake явно импортирует плагины `cocoa`, `macstyle`, GIF
+и ICO для приложения и `offscreen` для теста сериализации. Результат:
+`build-static/VirtualTuringMachine/VTM.app`; проверка отсутствия динамического
+Qt — `otool -L build-static/VirtualTuringMachine/VTM.app/Contents/MacOS/VTM | grep -i qt`
+(вывод должен быть пустым).
+
+Для запуска тестов без GUI используйте `QT_QPA_PLATFORM=offscreen`.
+
 ## Тесты
 
 Тесты используют **Qt Test** и библиотеку `vtm_core`.
