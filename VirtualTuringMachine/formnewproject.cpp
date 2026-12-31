@@ -440,7 +440,7 @@ void FormNewProject::buildUi()
     _cardLayout->addSpacing(14);
 
     // ---- Alphabet section ------------------------------------------------------
-    addSectionHeader(tr("Alphabet"), QStringLiteral("functions"));
+    addSectionHeader(tr("Alphabet"), QStringLiteral("lambda"));
     _cardLayout->addSpacing(2);
     _cardLayout->addWidget(makeLabel(tr("Pick a preset or type your own symbols below. Duplicate symbols are removed automatically."),
                                      VmtTheme::onSurfaceVariant(), 13, 400, true, _card));

@@ -4,6 +4,7 @@
 #include "vmttheme.h"
 
 #include <QFile>
+#include <QFont>
 #include <QHash>
 #include <QIcon>
 #include <QPainter>
@@ -56,6 +57,37 @@ QPixmap renderSvg(const QString& iconName, const QColor& color, int logicalSize,
     return pixmap;
 }
 
+QPixmap renderLambdaGlyph(const QColor& color, int logicalSize, qreal dpr)
+{
+    const int pixels = qMax(1, qRound(logicalSize * dpr));
+    QPixmap pixmap(pixels, pixels);
+    pixmap.fill(Qt::transparent);
+    pixmap.setDevicePixelRatio(dpr);
+
+    QFont font(VmtTheme::fontFamily());
+    font.setWeight(QFont::DemiBold);
+    font.setPixelSize(qMax(1, qRound(logicalSize * 0.86)));
+    font.setStyleStrategy(QFont::PreferAntialias);
+
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing, true);
+    painter.setRenderHint(QPainter::TextAntialiasing, true);
+    painter.setFont(font);
+    painter.setPen(color);
+    painter.drawText(QRectF(0.0, 0.0, logicalSize, logicalSize),
+                     Qt::AlignCenter, QStringLiteral("λ"));
+    painter.end();
+    return pixmap;
+}
+
+QPixmap renderIcon(const QString& iconName, const QColor& color, int logicalSize, qreal dpr)
+{
+    if (iconName == QLatin1String("lambda")) {
+        return renderLambdaGlyph(color, logicalSize, dpr);
+    }
+    return renderSvg(iconName, color, logicalSize, dpr);
+}
+
 const QHash<QString, QString>& buttonIconNames()
 {
     static const QHash<QString, QString> map = {
@@ -102,7 +134,7 @@ const QHash<QString, QString>& buttonIconNames()
         {QStringLiteral("tool_machine_right"), QStringLiteral("east")},
         {QStringLiteral("tool_machine_left_word"), QStringLiteral("keyboard_double_arrow_left")},
         {QStringLiteral("tool_machine_right_word"), QStringLiteral("keyboard_double_arrow_right")},
-        {QStringLiteral("tool_machine_lambda"), QStringLiteral("functions")},
+        {QStringLiteral("tool_machine_lambda"), QStringLiteral("lambda")},
         {QStringLiteral("tool_machine_copy"), QStringLiteral("content_copy")},
         {QStringLiteral("tool_complex"), QStringLiteral("account_tree")},
         {QStringLiteral("button_zoom_fit"), QStringLiteral("fit_screen")},
@@ -134,7 +166,7 @@ QString VmtIcons::toolbarChromePath(const char* path)
 
 QPixmap VmtIcons::themedPixmap(const QString& iconName, const QColor& color, int size)
 {
-    return renderSvg(iconName, color, size, 2.0);
+    return renderIcon(iconName, color, size, 2.0);
 }
 
 QIcon VmtIcons::themedIcon(const QString& iconName, const QColor& color)
@@ -145,14 +177,14 @@ QIcon VmtIcons::themedIcon(const QString& iconName, const QColor& color)
     disabledColor.setAlphaF(0.38);
     for (int size : sizes) {
         for (qreal dpr : {1.0, 2.0, 3.0}) {
-            const QPixmap pixmap = renderSvg(iconName, color, size, dpr);
+            const QPixmap pixmap = renderIcon(iconName, color, size, dpr);
             if (!pixmap.isNull()) {
                 icon.addPixmap(pixmap, QIcon::Normal, QIcon::Off);
                 icon.addPixmap(pixmap, QIcon::Active, QIcon::Off);
                 icon.addPixmap(pixmap, QIcon::Normal, QIcon::On);
                 icon.addPixmap(pixmap, QIcon::Active, QIcon::On);
             }
-            const QPixmap disabled = renderSvg(iconName, disabledColor, size, dpr);
+            const QPixmap disabled = renderIcon(iconName, disabledColor, size, dpr);
             if (!disabled.isNull()) {
                 icon.addPixmap(disabled, QIcon::Disabled, QIcon::Off);
                 icon.addPixmap(disabled, QIcon::Disabled, QIcon::On);
@@ -165,7 +197,7 @@ QIcon VmtIcons::themedIcon(const QString& iconName, const QColor& color)
 QString VmtIcons::iconNameForMachine(ImageType type)
 {
     switch (type) {
-    case MACHINE_LAMBDA: return QStringLiteral("functions");
+    case MACHINE_LAMBDA: return QStringLiteral("lambda");
     case MACHINE_START: return QStringLiteral("play_circle");
     case MACHINE_FINISH: return QStringLiteral("stop_circle");
     case MACHINE_LEFT: return QStringLiteral("west");
@@ -288,17 +320,17 @@ void VmtIcons::setButtonIcon(QToolButton* button, const QString& iconName, const
     const int sizes[] = {16, 20, 24, 32, 40, 48, 64};
     for (int size : sizes) {
         for (qreal dpr : {1.0, 2.0, 3.0}) {
-            const QPixmap pixmap = renderSvg(iconName, normalColor, size, dpr);
+            const QPixmap pixmap = renderIcon(iconName, normalColor, size, dpr);
             if (!pixmap.isNull()) {
                 icon.addPixmap(pixmap, QIcon::Normal, QIcon::Off);
                 icon.addPixmap(pixmap, QIcon::Active, QIcon::Off);
             }
-            const QPixmap checked = renderSvg(iconName, checkedColor, size, dpr);
+            const QPixmap checked = renderIcon(iconName, checkedColor, size, dpr);
             if (!checked.isNull()) {
                 icon.addPixmap(checked, QIcon::Normal, QIcon::On);
                 icon.addPixmap(checked, QIcon::Active, QIcon::On);
             }
-            const QPixmap disabled = renderSvg(iconName, disabledColor, size, dpr);
+            const QPixmap disabled = renderIcon(iconName, disabledColor, size, dpr);
             if (!disabled.isNull()) {
                 icon.addPixmap(disabled, QIcon::Disabled, QIcon::Off);
                 icon.addPixmap(disabled, QIcon::Disabled, QIcon::On);
