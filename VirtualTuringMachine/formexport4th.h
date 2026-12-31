@@ -7,6 +7,9 @@
 #include <QTimer>
 #include "vmtexport4th/vmtexport4th.h"
 
+class QResizeEvent;
+class QShowEvent;
+
 namespace Ui {
 class FormExport4th;
 }
@@ -28,6 +31,11 @@ public:
     void Information(const QString &text) override;
 public slots:
 
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    bool event(QEvent *event) override;
+
 private slots:
 
 
@@ -37,11 +45,22 @@ private slots:
     void OnTimer();
 
 private:
+    void applyTheme();
+    void scheduleThemeRefresh();
+    void updateResponsiveLayout();
+    void setPreviewExpanded(bool expanded);
+    void setInfoExpanded(bool expanded);
+
     Ui::FormExport4th *ui;
     VMTExport4th*  _export;
     QString _output;
     QString _information;
     bool    _done;
+
+    bool _previewExpanded;      // compact mode only
+    bool _infoExpanded;
+    bool _copyReady;
+    bool _themeRefreshPending;
 
     std::shared_ptr<VMTComplexMachine> CreatePlainMachine();
 };

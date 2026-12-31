@@ -6,6 +6,7 @@
 #include "interfaces/IVMTMachine.h"
 #include "interfaces/IVMTEnvironment.h"
 #include <memory>
+class QEvent;
 
 namespace Ui {
 class FormCalculator;
@@ -19,6 +20,9 @@ public:
     explicit FormCalculator(std::shared_ptr<IVMTMachine> machine,IVMTEnvironment *environment,QWidget *parent = 0);
     std::shared_ptr<IVMTMachine> machine() const { return _machine; }
     ~FormCalculator();
+
+protected:
+    void changeEvent(QEvent *event) override;
 
 private slots:
     void on_text_power_textChanged(const QString &arg1);
@@ -35,8 +39,12 @@ private:
     Ui::FormCalculator *ui;
     std::shared_ptr<IVMTMachine> _machine;
     IVMTEnvironment              *_environment;
+    bool _uiReady = false;
+    bool _restyling = false;
 
     void Check();
+    void applyThemeStyles();
+    void updateErrorState(bool invalid);
 };
 
 #endif // FORMCALCULATOR_H

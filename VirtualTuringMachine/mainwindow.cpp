@@ -9,8 +9,15 @@
 #include "clickablelabel.h"
 #include "screentools.h"
 #include "vmttheme.h"
+#include "vmticons.h"
+#include "vmtdialog.h"
 #include "configuration.h"
 #include <QApplication>
+#include <QMenu>
+#include <QAction>
+#include <QResizeEvent>
+#include <QEvent>
+#include <QTimer>
 #include <QToolButton>
 
 MainWindow::MainWindow(QWidget *parent) :
@@ -20,8 +27,12 @@ MainWindow::MainWindow(QWidget *parent) :
 
 {
     ui->setupUi(this);
-    VmtTheme::applyIconToolBar(ui->frame_header);
     ui->widgetLabel->setStyleSheet(VmtTheme::headerChromeStyle());
+    setMinimumSize(480, 360);
+    resize(1200, 780);
+    ui->frame_header->layout()->setContentsMargins(8, 4, 8, 4);
+    ui->frame_header->layout()->setSpacing(2);
+    ui->widgetLabel->layout()->setContentsMargins(4, 0, 4, 0);
 
    // QPalette pal(palette());
 
@@ -70,6 +81,19 @@ MainWindow::MainWindow(QWidget *parent) :
     connect(ui->button_theme, &QToolButton::toggled,
             this, &MainWindow::on_button_theme_toggled);
 
+    ui->slider_zoom->setMinimumWidth(0);
+    ui->slider_zoom->setMaximumWidth(16);
+    ui->label_2->setMinimumWidth(0);
+    ui->label_2->setAlignment(Qt::AlignCenter);
+    if (ui->frame->layout()) {
+        ui->frame->layout()->removeWidget(ui->frame_zoom);
+    }
+    ui->frame_zoom->setParent(ui->frame);
+    ui->frame_zoom->setFixedSize(64, 224);
+    ui->frame_zoom->raise();
+    ui->widget_container->installEventFilter(this);
+    setupMaterialChrome();
+
    // st.ResizeSlider(ui->slider_zoom);
    // st.ResizeFrame(ui->frame_zoom);
 
@@ -77,70 +101,242 @@ MainWindow::MainWindow(QWidget *parent) :
 
     this->ChangeState(std::shared_ptr<UIStateMainData>(new UIStateMainData()));
     VmtTheme::applyThemedWidgets(this);
+    applyResponsiveVisibility();
+    positionZoomOverlay();
+    QTimer::singleShot(0, this, &MainWindow::positionZoomOverlay);
+}
+
+void MainWindow::setupMaterialChrome()
+{
+    struct Entry {
+        QToolButton* button;
+        const char* tooltip;
+    };
+    const Entry entries[] = {
+        {ui->button_back, "Back / undo"},
+        {ui->button_debug_back, "Back to editor"},
+        {ui->button_ok, "Confirm"},
+        {ui->button_cancel, "Cancel"},
+        {ui->button_4th, "Export to 4th"},
+        {ui->button_exercise, "Exercises"},
+        {ui->button_new_machine, "New machine"},
+        {ui->button_open_machine, "Open machine"},
+        {ui->button_save, "Save project"},
+        {ui->button_export, "Export project"},
+        {ui->button_export_plantuml, "Export PlantUML"},
+        {ui->button_run, "Run and check"},
+        {ui->button_configure, "Machine settings"},
+        {ui->button_theme, "Toggle theme"},
+        {ui->button_debug_run, "Continue"},
+        {ui->button_debug_pause, "Pause"},
+        {ui->button_debug_stop, "Stop"},
+        {ui->button_debug_over, "Step over"},
+        {ui->button_debug_step, "Step"},
+    };
+    for (const Entry& entry : entries) {
+        QToolButton* button = entry.button;
+        if (!button) {
+            continue;
+        }
+        button->setProperty("m3chrome", true);
+        button->setProperty("stateVisible", !button->isHidden());
+        button->setToolTip(tr(entry.tooltip));
+        button->setAccessibleName(tr(entry.tooltip));
+        _chrome_actions.append(button);
+    }
+
+    ui->button_run->setText(tr("Run"));
+    ui->button_run->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    ui->button_run->setProperty("primary", true);
+    ui->button_run->setMinimumWidth(88);
+
+    _overflow_button = new QToolButton(ui->frame_header);
+    _overflow_button->setObjectName(QStringLiteral("button_overflow"));
+    _overflow_button->setProperty("m3chrome", true);
+    _overflow_button->setProperty("overflow", true);
+    _overflow_button->setToolTip(tr("More actions"));
+    _overflow_button->setAccessibleName(tr("More actions"));
+    _overflow_button->setIcon(VmtIcons::themedIcon(QStringLiteral("more_vert"),
+                                                   VmtTheme::onSurfaceVariant()));
+    _overflow_button->setIconSize(QSize(24, 24));
+    _overflow_button->setMinimumSize(40, 40);
+    _overflow_button->setPopupMode(QToolButton::InstantPopup);
+    auto* menu = new QMenu(_overflow_button);
+    connect(menu, &QMenu::aboutToShow, this, &MainWindow::rebuildOverflowMenu);
+    _overflow_button->setMenu(menu);
+    ui->frame_header->layout()->addWidget(_overflow_button);
+    _overflow_button->setVisible(false);
+}
+
+void MainWindow::setActionAvailable(QToolButton* button, bool available)
+{
+    if (!button) {
+        return;
+    }
+    button->setProperty("stateVisible", available);
+    applyResponsiveVisibility();
+}
+
+void MainWindow::applyResponsiveVisibility()
+{
+    const int windowWidth = width();
+    const bool compact = windowWidth < 600;
+    const bool medium = windowWidth < 840;
+    auto isSecondary = [](const QString& name) {
+        return name == QLatin1String("button_4th")
+               || name == QLatin1String("button_export_plantuml")
+               || name == QLatin1String("button_exercise")
+               || name == QLatin1String("button_new_machine")
+               || name == QLatin1String("button_open_machine")
+               || name == QLatin1String("button_save")
+               || name == QLatin1String("button_export")
+               || name == QLatin1String("button_configure");
+    };
+    auto isLowPriority = [](const QString& name) {
+        return name == QLatin1String("button_4th")
+               || name == QLatin1String("button_export_plantuml")
+               || name == QLatin1String("button_exercise")
+               || name == QLatin1String("button_new_machine")
+               || name == QLatin1String("button_configure");
+    };
+
+    bool hasOverflow = false;
+    for (QToolButton* button : _chrome_actions) {
+        const bool available = button->property("stateVisible").toBool();
+        const bool toOverflow = available
+            && ((compact && isSecondary(button->objectName()))
+                || (medium && isLowPriority(button->objectName())));
+        button->setVisible(available && !toOverflow);
+        hasOverflow = hasOverflow || toOverflow;
+    }
+    if (_overflow_button) {
+        _overflow_button->setVisible(hasOverflow);
+    }
+}
+
+void MainWindow::rebuildOverflowMenu()
+{
+    if (!_overflow_button || !_overflow_button->menu()) {
+        return;
+    }
+    QMenu* menu = _overflow_button->menu();
+    menu->clear();
+    for (QToolButton* button : _chrome_actions) {
+        if (!button->property("stateVisible").toBool() || button->isVisible()) {
+            continue;
+        }
+        const QString label = button->toolTip().isEmpty() ? button->text() : button->toolTip();
+        QAction* action = menu->addAction(button->icon(), label);
+        action->setEnabled(button->isEnabled());
+        connect(action, &QAction::triggered, button, [button]() { button->click(); });
+    }
+    if (menu->isEmpty()) {
+        QAction* action = menu->addAction(tr("No actions available"));
+        action->setEnabled(false);
+    }
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event)
+{
+    QMainWindow::resizeEvent(event);
+    applyResponsiveVisibility();
+    positionZoomOverlay();
+    QTimer::singleShot(0, this, &MainWindow::positionZoomOverlay);
+}
+
+void MainWindow::positionZoomOverlay()
+{
+    if (!ui || !ui->frame_zoom || !ui->frame) {
+        return;
+    }
+    const int margin = 16;
+    int right = ui->frame->width() - margin;
+    int bottom = ui->frame->height() - margin;
+    if (QWidget* canvas = ui->widget_container->findChild<QWidget*>(QStringLiteral("canvas_frame"))) {
+        if (canvas->isVisible()) {
+            const QPoint topLeft = canvas->mapTo(ui->frame, QPoint(0, 0));
+            right = topLeft.x() + canvas->width() - margin;
+            bottom = topLeft.y() + canvas->height() - margin;
+        }
+    }
+    const int x = qMax(0, right - ui->frame_zoom->width());
+    const int y = qMax(0, bottom - ui->frame_zoom->height());
+    ui->frame_zoom->move(x, y);
+    ui->frame_zoom->raise();
+}
+
+bool MainWindow::eventFilter(QObject* watched, QEvent* event)
+{
+    if (watched == ui->widget_container
+        && (event->type() == QEvent::Resize || event->type() == QEvent::LayoutRequest
+            || event->type() == QEvent::ChildAdded || event->type() == QEvent::Show)) {
+        QTimer::singleShot(0, this, &MainWindow::positionZoomOverlay);
+    }
+    return QMainWindow::eventFilter(watched, event);
 }
 
 void MainWindow::EnableExercise(bool enable) {
-    ui->button_exercise->setHidden(!enable);
+    setActionAvailable(ui->button_exercise, enable);
 }
 
 void MainWindow::EnableNewMachine(bool enable) {
-    ui->button_new_machine->setHidden(!enable);
+    setActionAvailable(ui->button_new_machine, enable);
 }
 
 void MainWindow::EnableOpenMachine(bool enable) {
-    ui->button_open_machine->setHidden(!enable);
+    setActionAvailable(ui->button_open_machine, enable);
 }
 
 void MainWindow::EnableSave(bool enable) {
-    ui->button_save->setHidden(!enable);
+    setActionAvailable(ui->button_save, enable);
 }
 
 void MainWindow::EnableExport(bool enable) {
-    ui->button_export->setHidden(!enable);
+    setActionAvailable(ui->button_export, enable);
 }
 
 void MainWindow::EnablePlantUmlExport(bool enable) {
-    ui->button_export_plantuml->setHidden(!enable);
+    setActionAvailable(ui->button_export_plantuml, enable);
 }
 
 void MainWindow::EnableRun(bool enable) {
-    ui->button_run->setHidden(!enable);
+    setActionAvailable(ui->button_run, enable);
 }
 
 void MainWindow::EnableConfigure(bool enable) {
-    ui->button_configure->setHidden(!enable);
+    setActionAvailable(ui->button_configure, enable);
 }
 
 void MainWindow::EnableDebugBack(bool enable){
-    ui->button_debug_back->setHidden(!enable);
+    setActionAvailable(ui->button_debug_back, enable);
 }
 
 void MainWindow::EnableDebugOver(bool enable){
-    ui->button_debug_over->setHidden(!enable);
+    setActionAvailable(ui->button_debug_over, enable);
 }
 
 void MainWindow::EnableDebugPause(bool enable){
-    ui->button_debug_pause->setHidden(!enable);
+    setActionAvailable(ui->button_debug_pause, enable);
 }
 
 void MainWindow::EnableDebugRun(bool enable){
-    ui->button_debug_run->setHidden(!enable);
+    setActionAvailable(ui->button_debug_run, enable);
 }
 
 void MainWindow::EnableDebugStep(bool enable){
-    ui->button_debug_step->setHidden(!enable);
+    setActionAvailable(ui->button_debug_step, enable);
 }
 
 void MainWindow::EnableDebugStop(bool enable){
-    ui->button_debug_stop->setHidden(!enable);
+    setActionAvailable(ui->button_debug_stop, enable);
 }
 
 void MainWindow::EnableOk(bool enable){
-    ui->button_ok->setHidden(!enable);
+    setActionAvailable(ui->button_ok, enable);
 }
 
 void MainWindow::EnableCancel(bool enable){
-    ui->button_cancel->setHidden(!enable);
+    setActionAvailable(ui->button_cancel, enable);
 }
 
 void MainWindow::EnableZoom(bool enable){
@@ -149,13 +345,13 @@ void MainWindow::EnableZoom(bool enable){
 }
 
 void MainWindow::Enable4thExport(bool enable){
-    ui->button_4th->setHidden(!enable);
+    setActionAvailable(ui->button_4th, enable);
 }
 
 #include <QMessageBox>
 void MainWindow::closeEvent (QCloseEvent *event)
 {
-    QMessageBox::StandardButton resBtn = QMessageBox::question( this, "VMT",
+    QMessageBox::StandardButton resBtn = VmtDialog::question( this, "VMT",
                                                                 "This will delete any unsaved project data. Are you sure?",
                                                                 QMessageBox::No | QMessageBox::Yes,
                                                                 QMessageBox::No);
@@ -277,7 +473,7 @@ void MainWindow::OnChanged(std::shared_ptr<UIState>     state,std::shared_ptr<UI
     label->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Maximum);
     label->setStyleSheet(VmtTheme::breadcrumbCurrentStyle());
     ui->widgetLabel->layout()->addWidget(label);
-    ui->button_back->setHidden(undo.empty());
+    setActionAvailable(ui->button_back, !undo.empty());
     state->OnLoaded(new_state_data);
     VmtTheme::applyThemedWidgets(this);
     VmtTheme::applyIconToolBarsInTree(this);
@@ -430,10 +626,13 @@ void MainWindow::updateThemeButton()
     ui->button_theme->blockSignals(true);
     ui->button_theme->setChecked(dark);
     ui->button_theme->blockSignals(false);
-    ui->button_theme->setText(dark ? QString::fromUtf8("\u2600")
-                                   : QString::fromUtf8("\u263E"));
+    ui->button_theme->setText(QString());
+    VmtIcons::setButtonIcon(ui->button_theme,
+                            dark ? QStringLiteral("light_mode")
+                                 : QStringLiteral("dark_mode"));
     ui->button_theme->setToolTip(dark ? tr("Switch to light theme")
                                       : tr("Switch to dark theme"));
+    ui->button_theme->setAccessibleName(ui->button_theme->toolTip());
 }
 
 void MainWindow::applyTheme(bool dark)

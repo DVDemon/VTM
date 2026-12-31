@@ -9,19 +9,27 @@
 #include <QFont>
 #include <QPen>
 #include <QPainter>
-#include <QPaintEvent>
 #include <QMouseEvent>
 #include <QResizeEvent>
 #include <QPoint>
 #include <QLineEdit>
-#include <QHBoxLayout>
 #include <VMTLine.h>
 #include <memory>
+
+class QEvent;
 
 namespace Ui {
 class FormLineWidget;
 }
 
+/**
+ * Material 3 tape surface.
+ *
+ * Keeps the classic 128-cell editing model (write, focus-follow, page
+ * navigation) while adapting the number of visible cells to the logical
+ * width. Cells never get narrower than 40 dp; the tape lives in a
+ * horizontally scrollable, rounded surface.
+ */
 class FormLineWidget : public QWidget
 {
     Q_OBJECT
@@ -36,16 +44,35 @@ public:
     void RightPage();
     void SetTestMode();
     void applyTheme();
+    /** Title/head/range header above the tape cells. On by default. */
+    void setHeaderVisible(bool visible);
+    /** Current machine head position (0 when no line is attached). */
+    long MachinePosition() const;
+
     bool eventFilter(QObject* object, QEvent* event) override;
     ~FormLineWidget();
     void resizeEvent(QResizeEvent * event) Q_DECL_OVERRIDE;
+
+protected:
+    void changeEvent(QEvent *event) override;
+
+signals:
+    void headChanged();
+
 private:
     Ui::FormLineWidget *ui;
-    size_t    _count;
+    int       _count;
     long      _position;
-    void  FillLineEdit();
+    bool      _headerVisible = true;
+    bool      _updatingCount = false;
+    bool      _filling = false;
+    bool      _uiReady = false;
+
+    void FillLineEdit();
+    void updateVisibleCount();
+    void updateCellVisibility();
+    void updateHeaderLabels();
     QLineEdit _line_edit[128];
-    QHBoxLayout _layout;
     std::shared_ptr<VMTLine> _line;
 
     void RightShiftActiveLineEdit(int currentIndex);

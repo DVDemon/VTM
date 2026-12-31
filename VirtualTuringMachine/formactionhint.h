@@ -17,8 +17,14 @@ public:
     explicit FormActionHint(const QString &txt,QPixmap& img,QWidget *parent = 0);
     ~FormActionHint();
 
+protected:
+    bool event(QEvent *event) override;
+
 private:
+    void applyTheme();
+
     Ui::FormActionHint *ui;
+    bool _usesPlaceholderIcon;
 };
 
 #endif // FORMACTIONHINT_H

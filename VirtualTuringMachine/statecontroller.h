@@ -5,6 +5,7 @@
 #include <vector>
 #include <QDebug>
 #include <QMessageBox>
+#include "vmtdialog.h"
 #include "vmtproject.h"
 #include <QApplication>
 #include <deque>
@@ -70,7 +71,7 @@ public:
             if(_state_data->IsNeedWarning()){
                 warning = true;
 
-                QMessageBox::StandardButton resBtn = QMessageBox::question( nullptr,
+                QMessageBox::StandardButton resBtn = VmtDialog::question( nullptr,
                                                                             "VMT",
                                                                             "This will delete any unsaved project data. Are you sure?",
                                                                             QMessageBox::No | QMessageBox::Yes,

@@ -176,7 +176,7 @@
         <file>images/toolbars/debug/undo.png</file>
         <file>config/exercises.xml</file>
     </qresource>
-    <qresource prefix="/fonts">
+    <qresource prefix="/">
         <file>fonts/Roboto-Regular.ttf</file>
         <file>fonts/Roboto-Medium.ttf</file>
         <file>fonts/Roboto-Bold.ttf</file>
@@ -184,7 +184,7 @@
         <file>fonts/RobotoMono-Medium.ttf</file>
         <file>fonts/RobotoMono-Bold.ttf</file>
     </qresource>
-    <qresource prefix="/icons">
+    <qresource prefix="/">
         <file>icons/account_tree.svg</file>
         <file>icons/add.svg</file>
         <file>icons/add_box.svg</file>
@@ -240,5 +240,10 @@
         <file>icons/west.svg</file>
         <file>icons/zoom_in.svg</file>
         <file>icons/zoom_out.svg</file>
+    </qresource>
+    <qresource prefix="/illustrations">
+        <file alias="hero_turing.svg">Resources/illustrations/hero_turing.svg</file>
+        <file alias="hero_turing_qwen.jpg">Resources/illustrations/hero_turing_qwen.jpg</file>
+        <file alias="hero_turing_qwen_dark.jpg">Resources/illustrations/hero_turing_qwen_dark.jpg</file>
     </qresource>
 </RCC>

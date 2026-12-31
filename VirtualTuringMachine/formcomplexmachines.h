@@ -6,6 +6,7 @@
 #include <memory>
 
 class IVMTActionController;
+class QEvent;
 
 
 namespace Ui {
@@ -20,6 +21,9 @@ public:
     explicit FormComplexMachines(IVMTActionController *controller, QWidget *parent,bool navi);
     ~FormComplexMachines();
 
+protected:
+    void changeEvent(QEvent *event) override;
+
 private slots:
     void on_complex_machine_clicked();
 
@@ -28,7 +32,10 @@ private:
     std::shared_ptr<QButtonGroup> _tools_group;
     IVMTActionController *_controller;
     bool _navi;
+    bool _uiReady = false;
+    bool _restyling = false;
 
+    void applyThemeStyles();
 };
 
 #endif // FORMCOMPLEXMACHINES_H

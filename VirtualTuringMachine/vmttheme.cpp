@@ -417,6 +417,12 @@ QString VmtTheme::applicationStyleSheet()
              "QToolButton:disabled { color: %7; }")
              .arg(onSurfaceVariant, hoverSurface, onSurface, pressedSurface,
                   primaryContainer, onPrimaryContainer, disabledFg));
+    rule(QStringLiteral(
+             "QToolButton[primary=\"true\"] { background-color: %1; color: %2;"
+             " border-radius: 20px; padding: 8px 16px; font-weight: 500; }"
+             "QToolButton[primary=\"true\"]:hover { background-color: %3; color: %2; }"
+             "QToolButton[primary=\"true\"]:pressed { background-color: %4; color: %2; }")
+             .arg(primary, onPrimary, hoverPrimary, pressedPrimary));
 
     rule(QStringLiteral(
              "QListWidget, QListView, QTreeView, QTableView {"
@@ -632,7 +638,9 @@ QString VmtTheme::dangerButtonStyle()
 QString VmtTheme::cardStyle()
 {
     return QStringLiteral(
-               "QFrame { background-color: %1; color: %2; border: 1px solid %3; border-radius: 16px; }")
+               "QFrame { background-color: %1; color: %2; border: 1px solid %3; border-radius: 16px; }"
+               "QLabel { background-color: transparent; border: none; border-radius: 0; padding: 0; }"
+               "QScrollArea { background-color: transparent; border: none; border-radius: 0; }")
         .arg(colorName(gPalette.surfaceContainerLow), colorName(gPalette.onSurface),
              colorName(gPalette.outlineVariant));
 }
@@ -749,6 +757,9 @@ void VmtTheme::applyIconToolBar(QWidget* toolbarRoot)
     const QString buttonStyle = iconToolButtonStyle();
     const auto buttons = toolbarRoot->findChildren<QToolButton*>();
     for (QToolButton* button : buttons) {
+        if (button->property("m3chrome").toBool()) {
+            continue;
+        }
         button->setStyleSheet(buttonStyle);
     }
 }

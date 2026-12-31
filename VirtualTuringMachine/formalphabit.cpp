@@ -1,6 +1,8 @@
 #include "formalphabit.h"
 #include "ui_formalphabit.h"
 #include <QDebug>
+#include <QEvent>
+#include <utility>
 #include "interfaces/IVMTEnvironment.h"
 #include "screentools.h"
 #include "vmttheme.h"
@@ -13,53 +15,78 @@ FormAlphabit::FormAlphabit(IVMTAlphabitSource *alphabit_source,IVMTEnvironment *
 {
     ui->setupUi(this);
     VmtTheme::polishWidgetTree(this);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
-//    QButtonGroup *_group = nullptr;
-//    if(_alphabit_source->IsSingleChar())
-//         _group = new QButtonGroup();
+    if (!_alphabit_source || !_alphabit_source->GetAlphabit()) {
+        qDebug() << "FormAlphabit::FormAlphabit Oppps 2!";
+        _uiReady = true;
+        applyThemeStyles();
+        return;
+    }
 
-    if(!_alphabit_source->GetAlphabit()) qDebug() << "FormAlphabit::FormAlphabit Oppps 2!";
     QString str = _alphabit_source->GetAlphabit()->ToString();
-    //_layout.setSpacing(10);
 
-    ui->frame->setLayout(&_layout);
-    ui->frame->setSizePolicy(QSizePolicy::Preferred,QSizePolicy::Preferred);
-    _layout.setContentsMargins(5,5,5,5);
+    _layout = new FlowLayout(4, 8, 8);
+    ui->frame->setLayout(_layout);
+    ui->frame->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
 
-    ScreenTools st;
     const QString style = VmtTheme::alphabetButtonStyle();
 
     const int count = qMin(static_cast<int>(str.size()), 256);
-    for(int i = 0; i < count; ++i){
-
-        QToolButton* label = &_buttons[i];
-        //label->setFlat(true);
-        label->setProperty("sign",QString(QChar(str[i])));
-        label->setText(QString(QChar(str[i])));
+    for (int i = 0; i < count; ++i) {
+        const QChar signChar = str.at(i);
+        QToolButton *label = new QToolButton(ui->frame);
+        label->setObjectName(QStringLiteral("alphabet_button_%1").arg(i));
+        label->setProperty("sign", QString(signChar));
+        label->setText(QString(signChar));
+        label->setToolTip(tr("Toggle symbol \"%1\"").arg(signChar));
+        label->setAccessibleName(tr("Symbol %1").arg(signChar));
         label->setCheckable(true);
+        label->setFixedSize(44, 44);
+        label->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         label->setStyleSheet(style);
-
-        st.ResizeButton(label);
-        if(_alphabit_source->IsEnabled(str[i].toLatin1()))
-            label->setChecked(true);
-        else label->setChecked(false);
+        label->setChecked(_alphabit_source->IsEnabled(str[i].toLatin1()));
 
         QObject::connect(label, SIGNAL(clicked()),
                           this, SLOT(onRefClicked()));
-        _layout.addWidget(label);
-        if(_alphabit_source->IsSingleChar()) _group.addButton(label);
+        _layout->addWidget(label);
+        _buttons.append(label);
+        if (_alphabit_source->IsSingleChar()) _group.addButton(label);
     }
 
+    _uiReady = true;
+    applyThemeStyles();
+}
+
+void FormAlphabit::applyThemeStyles()
+{
+    ui->label_helper->setStyleSheet(
+        QStringLiteral("QLabel { color: %1; background: transparent; font-size: 12px; }")
+            .arg(VmtTheme::colorName(VmtTheme::onSurfaceVariant())));
+    const QString style = VmtTheme::alphabetButtonStyle();
+    for (QToolButton *button : std::as_const(_buttons)) {
+        button->setStyleSheet(style);
+    }
+}
+
+void FormAlphabit::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (event->type() == QEvent::StyleChange && _uiReady && !_restyling) {
+        _restyling = true;
+        applyThemeStyles();
+        _restyling = false;
+    }
 }
 
 void FormAlphabit::onRefClicked(){
-    QToolButton *button = dynamic_cast<QToolButton*> (sender());
+    QToolButton *button = qobject_cast<QToolButton*> (sender());
     if(button)
     {
         QVariant var = button->property("sign");
         QString  sign = var.toString();
         qDebug() << "Click";
-        if(_alphabit_source)
+        if(_alphabit_source && _environment && !sign.isEmpty())
         {
             if(ctrlPressed) {
                 qDebug() << "Disable all exclude this";

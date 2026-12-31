@@ -2,14 +2,25 @@
 #define FORMEDITORMACHINE_H
 
 #include <QWidget>
+#include <QButtonGroup>
+#include <QHash>
+#include <QList>
+#include <QPair>
+#include <QString>
 #include "formbase.h"
 #include "interfaces/IVMTEnvironment.h"
 #include "interfaces/IVMTActionController.h"
-#include <QButtonGroup>
 #include "formalphabit.h"
 #include "formcalculator.h"
 #include "formcomplexmachines.h"
 #include "formactionhint.h"
+
+class QFrame;
+class QLabel;
+class QGridLayout;
+class QToolButton;
+class QResizeEvent;
+class QEvent;
 
 namespace Ui {
 class FormEditorMachine;
@@ -65,6 +76,8 @@ public:
 
 protected:
     void keyPressEvent (QKeyEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
+    void changeEvent(QEvent* event) override;
 
 private slots:
     void on_tool_pointer_clicked();
@@ -98,6 +111,33 @@ private slots:
     void on__navi_clicked();
 
 private:
+    enum class Breakpoint {
+        Compact,
+        Medium,
+        Expanded,
+    };
+
+    struct ToolSection {
+        QFrame *frame = nullptr;
+        QLabel *caption = nullptr;
+        QGridLayout *grid = nullptr;
+        QList<QToolButton*> buttons;
+    };
+
+    static Breakpoint breakpointForWidth(int width);
+
+    void buildToolPalette();
+    void setupToolMetadata();
+    void setupInspector();
+    void arrangeToolButtons();
+    void applyBreakpoint(Breakpoint breakpoint);
+    void applyThemeStyles();
+    void updateInspectorGeometry();
+    void resetSplitterSizes();
+    void setInspectorVisible(bool visible);
+    void updateStatusForButton(QToolButton *button);
+    void updateStatusFromState();
+
     Ui::FormEditorMachine *ui;
     std::shared_ptr<QButtonGroup> _tools_group;
     FormAlphabit* _form_alphabit;
@@ -106,6 +146,16 @@ private:
     FormActionHint *_form_action_hint;
     std::shared_ptr<IVMTAction> _action_space;
     bool _deferTransitionRouting = false;
+
+    QList<ToolSection> _toolSections;
+    QList<QFrame*> _compactSeparators;
+    QHash<QString, QPair<QString, QString>> _toolMetadata;
+    Breakpoint _breakpoint = Breakpoint::Expanded;
+    bool _breakpointApplied = false;
+    bool _inspectorRequested = false;
+    int _inspectorPreferredWidth = 340;
+    bool _uiReady = false;
+    bool _restyling = false;
 
 };
 

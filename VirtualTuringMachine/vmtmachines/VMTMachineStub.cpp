@@ -353,14 +353,9 @@ void VMTMachineStub::Paint(UICanvas& canvas, const QRect& rect){
         return;
     }
 
-    if(this->_selected||this->_error)
-    {
-        if(_selected)  {
-            canvas.DrawRectAnimation(_bounds,_selected);
-        }  else  canvas.DrawRect(_bounds,_selected,_error);
-    } else{
-        //canvas.DrawButton(_bounds);
-    }
+    // Every machine is a rounded Material card; selected and error states use
+    // the primary/error tokens and an outer halo.
+    canvas.DrawRect(_bounds, _selected, _error);
 
     if(_power>1){
       QString str = QString::number(_power);

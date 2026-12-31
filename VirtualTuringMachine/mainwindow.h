@@ -9,10 +9,13 @@
 #include "isCtrlPressed.h"
 #include <QCloseEvent>
 #include <QKeyEvent>
+#include <QList>
 
 namespace Ui {
 class MainWindow;
 }
+
+class QToolButton;
 
 class MainWindow : public QMainWindow, public StateController
 {
@@ -50,10 +53,19 @@ public:
 protected:
     void keyPressEvent (QKeyEvent* event) override;
     void keyReleaseEvent(QKeyEvent *) override;
+    void resizeEvent(QResizeEvent* event) override;
+    bool eventFilter(QObject* watched, QEvent* event) override;
 private:
     Ui::MainWindow *ui;
     FormWarning *_form_warning;
     QWidget     *_form_warning_state;
+    QToolButton *_overflow_button = nullptr;
+    QList<QToolButton*> _chrome_actions;
+    void setupMaterialChrome();
+    void setActionAvailable(QToolButton* button, bool available);
+    void applyResponsiveVisibility();
+    void rebuildOverflowMenu();
+    void positionZoomOverlay();
 
 private slots:
     void onBackClicked();

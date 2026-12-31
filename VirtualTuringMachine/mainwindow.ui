@@ -25,9 +25,6 @@
   <property name="windowTitle">
    <string>Virtual Turing Machine</string>
   </property>
-  <property name="styleSheet">
-   <string notr="true"/>
-  </property>
   <property name="documentMode">
    <bool>false</bool>
   </property>
@@ -37,9 +34,6 @@
      <horstretch>0</horstretch>
      <verstretch>0</verstretch>
     </sizepolicy>
-   </property>
-   <property name="styleSheet">
-    <string notr="true">background:#012C40</string>
    </property>
    <layout class="QVBoxLayout" name="verticalLayout">
     <property name="leftMargin">
@@ -64,9 +58,6 @@
       </property>
       <property name="autoFillBackground">
        <bool>false</bool>
-      </property>
-      <property name="styleSheet">
-       <string notr="true"/>
       </property>
       <property name="frameShape">
        <enum>QFrame::NoFrame</enum>
@@ -101,9 +92,6 @@
          <property name="autoFillBackground">
           <bool>false</bool>
          </property>
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -127,9 +115,6 @@
        </item>
        <item>
         <widget class="QToolButton" name="button_debug_back">
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -180,9 +165,6 @@
             <property name="autoFillBackground">
              <bool>false</bool>
             </property>
-            <property name="styleSheet">
-             <string notr="true">background:transparent;color:white</string>
-            </property>
             <property name="text">
              <string>TextLabel</string>
             </property>
@@ -193,9 +175,6 @@
        </item>
        <item>
         <widget class="QToolButton" name="button_ok">
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string>OK</string>
          </property>
@@ -219,9 +198,6 @@
        </item>
        <item>
         <widget class="QToolButton" name="button_cancel">
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -245,9 +221,6 @@
        </item>
        <item>
         <widget class="QToolButton" name="button_4th">
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -273,9 +246,6 @@
         <widget class="QToolButton" name="button_exercise">
          <property name="autoFillBackground">
           <bool>false</bool>
-         </property>
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
          </property>
          <property name="text">
           <string/>
@@ -306,9 +276,6 @@
          <property name="autoFillBackground">
           <bool>false</bool>
          </property>
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -337,9 +304,6 @@
         <widget class="QToolButton" name="button_open_machine">
          <property name="autoFillBackground">
           <bool>false</bool>
-         </property>
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
          </property>
          <property name="text">
           <string/>
@@ -370,9 +334,6 @@
          <property name="autoFillBackground">
           <bool>false</bool>
          </property>
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -401,9 +362,6 @@
         <widget class="QToolButton" name="button_export">
          <property name="autoFillBackground">
           <bool>false</bool>
-         </property>
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
          </property>
          <property name="text">
           <string/>
@@ -463,9 +421,6 @@
          <property name="autoFillBackground">
           <bool>false</bool>
          </property>
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -494,9 +449,6 @@
         <widget class="QToolButton" name="button_configure">
          <property name="autoFillBackground">
           <bool>false</bool>
-         </property>
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
          </property>
          <property name="text">
           <string/>
@@ -552,9 +504,6 @@
        </item>
        <item>
         <widget class="QToolButton" name="button_debug_run">
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -578,9 +527,6 @@
        </item>
        <item>
         <widget class="QToolButton" name="button_debug_pause">
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -604,9 +550,6 @@
        </item>
        <item>
         <widget class="QToolButton" name="button_debug_stop">
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -630,9 +573,6 @@
        </item>
        <item>
         <widget class="QToolButton" name="button_debug_over">
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -656,9 +596,6 @@
        </item>
        <item>
         <widget class="QToolButton" name="button_debug_step">
-         <property name="styleSheet">
-          <string notr="true">background:#012C40</string>
-         </property>
          <property name="text">
           <string/>
          </property>
@@ -690,9 +627,6 @@
         <horstretch>0</horstretch>
         <verstretch>0</verstretch>
        </sizepolicy>
-      </property>
-      <property name="styleSheet">
-       <string notr="true">background:white</string>
       </property>
       <property name="frameShape">
        <enum>QFrame::NoFrame</enum>
@@ -729,9 +663,6 @@
          </property>
          <property name="autoFillBackground">
           <bool>false</bool>
-         </property>
-         <property name="styleSheet">
-          <string notr="true"/>
          </property>
         </widget>
        </item>

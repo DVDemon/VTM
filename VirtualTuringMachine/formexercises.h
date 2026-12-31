@@ -5,6 +5,10 @@
 #include <QAbstractItemModel>
 #include <QItemSelection>
 
+class QModelIndex;
+class QResizeEvent;
+class QShowEvent;
+
 namespace Ui {
 class FormExercises;
 }
@@ -23,6 +27,11 @@ public:
     QAbstractItemModel *createModel();
     ~FormExercises();
 
+protected:
+    void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+    bool event(QEvent *event) override;
+
 private slots:
     void OnSelectionChanged(const QItemSelection& selection);
     void on__ok_clicked();
@@ -30,9 +39,26 @@ private slots:
     void on__open_clicked();
 
 private:
+    void applyTheme();
+    void scheduleThemeRefresh();
+    void updateResponsiveLayout();
+    void updateDetailState();
+    void updateActionsLayout(bool compact);
+    void onBackClicked();
+    void onListActivated(const QModelIndex &index);
+    void setLanguage(int language);
+
     Ui::FormExercises *ui;
     std::shared_ptr<Exercise> _exercise;
     bool OpenProject(QString &file);
+
+    int _breakpoint;            // 0 = compact, 1 = medium, 2 = expanded, -1 = not laid out yet
+    bool _hasSelection;
+    bool _compactShowDetail;
+    bool _actionsCompact;
+    bool _actionsBuilt;
+    int _language;              // 0 = English, 1 = Russian
+    bool _themeRefreshPending;
 };
 
 #endif // FORMEXERCISES_H

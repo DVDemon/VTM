@@ -5,10 +5,12 @@
 #include "interfaces/IVMTAlphabitSource.h"
 #include "isCtrlPressed.h"
 #include <vector>
+#include <QList>
 #include <QToolButton>
 #include <QButtonGroup>
 #include "flowlayout.h"
 class IVMTEnvironment;
+class QEvent;
 
 namespace Ui {
 class FormAlphabit;
@@ -24,15 +26,22 @@ public:
 
     ~FormAlphabit();
 
+protected:
+    void changeEvent(QEvent *event) override;
+
 private:
     Ui::FormAlphabit *ui;
     IVMTAlphabitSource *_alphabit_source;
     IVMTEnvironment *_environment;
     //std::vector<QPushButton*> _buttons;
     std::vector<QString> _names;
-    FlowLayout _layout;
-    QToolButton _buttons[256];
+    FlowLayout *_layout = nullptr;
+    QList<QToolButton*> _buttons;
     QButtonGroup _group;
+    bool _uiReady = false;
+    bool _restyling = false;
+
+    void applyThemeStyles();
 private slots:
     void onRefClicked();
 };

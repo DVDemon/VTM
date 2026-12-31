@@ -12,6 +12,10 @@
 #include <QItemSelection>
 #include <QStandardItemModel>
 
+class QEvent;
+class QResizeEvent;
+class QToolButton;
+
 namespace Ui {
 class FormDebugerMachine;
 }
@@ -30,6 +34,8 @@ public:
     void Run();
     void Stop();
     void StartExercise();
+    /** Re-apply Material 3 token colors/fonts after a theme switch. */
+    void applyTheme();
 
     // IVMTEnvironment
     void EnableActionHint(const QString &hint,QPixmap& img) override;
@@ -54,12 +60,21 @@ public:
 public slots:
         void RunTimer();
 
+protected:
+    void changeEvent(QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    bool eventFilter(QObject *watched, QEvent *event) override;
+
 private slots:
     void on_button_left_page_clicked();
     void on_button_left_clicked();
     void on_button_right_clicked();
     void on_button_right_page_clicked();
+    void onTestsToggle(bool checked);
+
 private:
+    enum class Breakpoint { Compact, Medium, Expanded };
+
     Ui::FormDebugerMachine *ui;
     bool _stop;
     QTimer _timer;
@@ -71,6 +86,19 @@ private:
     void PrepareTest();
     void CheckTest();
 
+    // Adaptive Material layout state
+    Breakpoint _breakpoint = Breakpoint::Expanded;
+    bool _testsActive = false;
+    bool _testsOpen = false;
+    bool _uiReady = false;
+    bool _applyingTheme = false;
+
+    void configureMaterialUi();
+    void updateAdaptiveLayout();
+    void positionTestsOverlay();
+    void updateTestsHeader();
+    void updateTapeHead();
+    static Breakpoint breakpointForWidth(int logicalWidth);
 };
 
 #endif // FORMDEBUGERMACHINE_H

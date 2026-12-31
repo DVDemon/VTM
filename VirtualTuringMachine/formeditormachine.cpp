@@ -14,13 +14,25 @@
 #include "vmtmachines/VMTComplexMachine.h"
 #include "formactionhint.h"
 #include "formalphabit.h"
+#include <QAbstractButton>
+#include <QEvent>
 #include <QFileDialog>
+#include <QFrame>
+#include <QGridLayout>
+#include <QHBoxLayout>
 #include <QImage>
 #include <QImageWriter>
 #include <QLabel>
+#include <QResizeEvent>
+#include <QScrollArea>
+#include <QSplitter>
+#include <QToolButton>
+#include <QVBoxLayout>
 #include <chrono>
+#include <utility>
 #include "screentools.h"
 #include "vmttheme.h"
+#include "vmtdialog.h"
 #include "vmtexportplantuml/vmtexportplantuml.h"
 #include <QFile>
 #include <QMessageBox>
@@ -60,7 +72,13 @@ FormEditorMachine::FormEditorMachine(QWidget *parent) :
     //*/
     ui->widget_editor->GetComplexMachine()->DeselectAll();
 
-    _tools_group = std::shared_ptr<QButtonGroup>(new QButtonGroup(ui->tool_frame));
+    buildToolPalette();
+    setupToolMetadata();
+    setupInspector();
+
+    // The button group is owned by the shared_ptr; parenting it to the form
+    // avoids a double delete when the UI is torn down.
+    _tools_group = std::shared_ptr<QButtonGroup>(new QButtonGroup(this));
     _tools_group->addButton(ui->tool_link);
     _tools_group->addButton(ui->tool_machine_copy);
     _tools_group->addButton(ui->tool_machine_finish);
@@ -76,37 +94,473 @@ FormEditorMachine::FormEditorMachine(QWidget *parent) :
     _tools_group->addButton(ui->tool_complex);
     _tools_group->setExclusive(true);
 
-    VmtTheme::applyIconToolBar(ui->tool_frame);
-    VmtTheme::applyIconToolBar(ui->frame_navi);
-
-
     ui->_navi->setCheckable(true);
     ui->_navi->setChecked(false);
 
-    ScreenTools st;
+    ui->splitter->setStretchFactor(0, 0);
+    ui->splitter->setStretchFactor(1, 1);
+    ui->splitter->setStretchFactor(2, 0);
+    ui->splitter->setCollapsible(0, false);
+    ui->splitter->setCollapsible(1, false);
+    ui->splitter->setCollapsible(2, false);
+    ui->splitter->setOpaqueResize(true);
 
-    st.ResizeButton(ui->tool_link);
-    st.ResizeButton(ui->tool_machine_copy);
-    st.ResizeButton(ui->tool_machine_finish);
-    st.ResizeButton(ui->tool_machine_lambda);
-    st.ResizeButton(ui->tool_machine_left);
-    st.ResizeButton(ui->tool_machine_left_word);
-    st.ResizeButton(ui->tool_machine_right);
-    st.ResizeButton(ui->tool_machine_right_word);
-    st.ResizeButton(ui->tool_machine_start);
-    st.ResizeButton(ui->tool_pointer);
-    st.ResizeButton(ui->tool_translate);
-    st.ResizeButton(ui->tool_trash);
-    st.ResizeButton(ui->tool_complex);
-    st.ResizeButton(ui->_navi);
+    _inspectorRequested = false;
+    ui->properties_frame->setVisible(false);
 
-    ui->properties_frame->setHidden(true);
-    st.ResizePropertyPanel(ui->properties_frame);
+    _uiReady = true;
+    applyBreakpoint(breakpointForWidth(width()));
+    VmtTheme::applyThemedWidgets(this);
+}
 
+// ---------------------------------------------------------------------------
+// Adaptive Material 3 shell
+// ---------------------------------------------------------------------------
 
-    //ui->properies_splitter->setStretchFactor(0,3);
-    //ui->properies_splitter->setStretchFactor(1,1);
+FormEditorMachine::Breakpoint FormEditorMachine::breakpointForWidth(int widthValue)
+{
+    if (widthValue >= 840) {
+        return Breakpoint::Expanded;
+    }
+    if (widthValue >= 600) {
+        return Breakpoint::Medium;
+    }
+    return Breakpoint::Compact;
+}
 
+void FormEditorMachine::buildToolPalette()
+{
+    struct SectionSpec {
+        const char *frameName;
+        const char *captionName;
+        QString caption;
+        QStringList tools;
+    };
+
+    const QList<SectionSpec> specs = {
+        { "tools_pointer_frame", "tool_caption_pointer", tr("View"),
+          QStringList() << QStringLiteral("tool_pointer") << QStringLiteral("tool_translate") },
+        { "tools_create_frame", "tool_caption_create", tr("Create"),
+          QStringList() << QStringLiteral("tool_machine_start") << QStringLiteral("tool_machine_lambda")
+                        << QStringLiteral("tool_machine_finish") << QStringLiteral("tool_machine_left")
+                        << QStringLiteral("tool_machine_right") << QStringLiteral("tool_machine_left_word")
+                        << QStringLiteral("tool_machine_right_word") << QStringLiteral("tool_machine_copy") },
+        { "frame_navi", "tool_caption_connect", tr("Link"),
+          QStringList() << QStringLiteral("tool_link") << QStringLiteral("tool_complex")
+                        << QStringLiteral("_navi") },
+        { "tools_delete_frame", "tool_caption_delete", tr("Delete"),
+          QStringList() << QStringLiteral("tool_trash") },
+    };
+
+    for (const SectionSpec &spec : specs) {
+        ToolSection section;
+        section.frame = new QFrame(ui->palette_content);
+        section.frame->setObjectName(QString::fromLatin1(spec.frameName));
+        section.frame->setFrameShape(QFrame::NoFrame);
+        section.frame->setFrameShadow(QFrame::Plain);
+        section.frame->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+
+        QVBoxLayout *sectionLayout = new QVBoxLayout(section.frame);
+        sectionLayout->setContentsMargins(0, 0, 0, 0);
+        sectionLayout->setSpacing(4);
+
+        section.caption = new QLabel(spec.caption.toUpper(), section.frame);
+        section.caption->setObjectName(QString::fromLatin1(spec.captionName));
+        section.caption->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);
+
+        section.grid = new QGridLayout();
+        section.grid->setContentsMargins(0, 0, 0, 0);
+        section.grid->setHorizontalSpacing(4);
+        section.grid->setVerticalSpacing(4);
+
+        sectionLayout->addWidget(section.caption);
+        sectionLayout->addLayout(section.grid);
+
+        for (const QString &name : spec.tools) {
+            if (QToolButton *button = ui->palette_content->findChild<QToolButton*>(name)) {
+                section.buttons.append(button);
+            }
+        }
+
+        _toolSections.append(section);
+        ui->palette_layout->addWidget(section.frame);
+    }
+    ui->palette_layout->addStretch(1);
+
+    for (int i = 0; i + 1 < _toolSections.size(); ++i) {
+        QFrame *separator = new QFrame(ui->compact_tools_host);
+        separator->setObjectName(QStringLiteral("compact_tool_separator_%1").arg(i));
+        separator->setFrameShape(QFrame::NoFrame);
+        separator->setFrameShadow(QFrame::Plain);
+        separator->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
+        separator->setFixedSize(1, 28);
+        separator->hide();
+        _compactSeparators.append(separator);
+    }
+}
+
+void FormEditorMachine::setupToolMetadata()
+{
+    auto addMeta = [this](QToolButton *button, const QString &title, const QString &description) {
+        if (!button) {
+            return;
+        }
+        button->setToolTip(QStringLiteral("%1 — %2").arg(title, description));
+        button->setAccessibleName(title);
+        button->setAccessibleDescription(description);
+        button->setStatusTip(description);
+        _toolMetadata.insert(button->objectName(), qMakePair(title, description));
+        connect(button, &QToolButton::clicked, this, [this, button]() {
+            updateStatusForButton(button);
+        });
+    };
+
+    addMeta(ui->tool_pointer, tr("Pointer"),
+            tr("Select, move and edit machines on the diagram."));
+    addMeta(ui->tool_translate, tr("Pan"),
+            tr("Drag the canvas. Double-click the tool to center the diagram."));
+    addMeta(ui->tool_machine_start, tr("Start"),
+            tr("Place a start machine."));
+    addMeta(ui->tool_machine_lambda, tr("Write"),
+            tr("Place a machine that writes a symbol."));
+    addMeta(ui->tool_machine_finish, tr("Finish"),
+            tr("Place a finish machine."));
+    addMeta(ui->tool_machine_left, tr("Move left"),
+            tr("Place a machine that moves the head one cell left."));
+    addMeta(ui->tool_machine_right, tr("Move right"),
+            tr("Place a machine that moves the head one cell right."));
+    addMeta(ui->tool_machine_left_word, tr("Move left to word"),
+            tr("Place a machine that moves the head left to the next word boundary."));
+    addMeta(ui->tool_machine_right_word, tr("Move right to word"),
+            tr("Place a machine that moves the head right to the next word boundary."));
+    addMeta(ui->tool_machine_copy, tr("Copy"),
+            tr("Place a copy machine."));
+    addMeta(ui->tool_link, tr("Link"),
+            tr("Connect two machines with a transition."));
+    addMeta(ui->tool_complex, tr("Sub-machines"),
+            tr("Insert an existing sub-machine into the diagram."));
+    addMeta(ui->_navi, tr("Explore mode"),
+            tr("Turn explore mode on or off. When on, the canvas follows the selected machine."));
+    addMeta(ui->tool_trash, tr("Delete"),
+            tr("Delete a machine or transition from the diagram."));
+
+    ui->label_status->setText(tr("Select a tool to edit the diagram."));
+}
+
+void FormEditorMachine::setupInspector()
+{
+    if (QToolButton *closeButton = ui->button_inspector_close) {
+        closeButton->setAccessibleName(tr("Hide inspector"));
+        connect(closeButton, &QToolButton::clicked, this, [this]() {
+            setInspectorVisible(false);
+        });
+    }
+    ui->label_title->setStyleSheet(VmtTheme::sectionTitleStyle());
+}
+
+void FormEditorMachine::arrangeToolButtons()
+{
+    if (_breakpoint == Breakpoint::Compact) {
+        for (int s = 0; s < _toolSections.size(); ++s) {
+            const ToolSection &section = _toolSections.at(s);
+            section.frame->hide();
+            for (QToolButton *button : section.buttons) {
+                ui->compact_tools_layout->addWidget(button, 0, Qt::AlignVCenter);
+                button->show();
+            }
+            if (s < _compactSeparators.size()) {
+                QFrame *separator = _compactSeparators.at(s);
+                separator->show();
+                ui->compact_tools_layout->addWidget(separator, 0, Qt::AlignVCenter);
+            }
+        }
+        return;
+    }
+
+    for (QFrame *separator : std::as_const(_compactSeparators)) {
+        ui->compact_tools_layout->removeWidget(separator);
+        separator->hide();
+    }
+
+    const int columns = (_breakpoint == Breakpoint::Expanded) ? 2 : 1;
+    for (const ToolSection &section : std::as_const(_toolSections)) {
+        section.frame->show();
+        for (int i = 0; i < section.buttons.size(); ++i) {
+            QToolButton *button = section.buttons.at(i);
+            section.grid->addWidget(button, i / columns, i % columns,
+                                    Qt::AlignLeft | Qt::AlignTop);
+            button->show();
+        }
+    }
+}
+
+void FormEditorMachine::applyBreakpoint(Breakpoint breakpoint)
+{
+    _breakpoint = breakpoint;
+    _breakpointApplied = true;
+
+    const bool compact = (breakpoint == Breakpoint::Compact);
+    const int railWidth = (breakpoint == Breakpoint::Expanded) ? 120
+                         : (breakpoint == Breakpoint::Medium ? 64 : 0);
+
+    if (compact) {
+        ui->tool_frame->hide();
+        ui->tool_frame->setMinimumWidth(0);
+        ui->tool_frame->setMaximumWidth(QWIDGETSIZE_MAX);
+    } else {
+        ui->tool_frame->setFixedWidth(railWidth);
+        ui->tool_frame->show();
+    }
+    ui->compact_tool_bar->setVisible(compact);
+
+    arrangeToolButtons();
+
+    const bool overlay = (breakpoint != Breakpoint::Expanded);
+    if (overlay) {
+        // Reparenting out of the splitter removes the inspector from its
+        // layout; QSplitter has no removeWidget() API.
+        const int inspectorIndex = ui->splitter->indexOf(ui->properties_frame);
+        if (inspectorIndex >= 0) {
+            const QList<int> currentSizes = ui->splitter->sizes();
+            if (inspectorIndex < currentSizes.size()
+                && currentSizes.at(inspectorIndex) >= 240) {
+                _inspectorPreferredWidth =
+                    qBound(240, currentSizes.at(inspectorIndex), 360);
+            }
+        }
+        if (ui->properties_frame->parentWidget() != this) {
+            ui->properties_frame->setParent(this);
+        }
+        ui->properties_frame->setMinimumWidth(0);
+        ui->properties_frame->setMaximumWidth(QWIDGETSIZE_MAX);
+        ui->properties_frame->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    } else {
+        if (ui->splitter->indexOf(ui->properties_frame) < 0) {
+            if (ui->properties_frame->parentWidget() != ui->splitter) {
+                ui->properties_frame->setParent(ui->splitter);
+            }
+            ui->splitter->addWidget(ui->properties_frame);
+        }
+        ui->properties_frame->setMinimumWidth(240);
+        ui->properties_frame->setMaximumWidth(480);
+        ui->properties_frame->setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Expanding);
+    }
+
+    if (QToolButton *closeButton = ui->button_inspector_close) {
+        closeButton->setVisible(overlay);
+    }
+    ui->properties_frame->setVisible(_inspectorRequested);
+
+    if (overlay) {
+        updateInspectorGeometry();
+    } else {
+        resetSplitterSizes();
+    }
+    applyThemeStyles();
+}
+
+void FormEditorMachine::applyThemeStyles()
+{
+    const QString surfaceLow = VmtTheme::colorName(VmtTheme::surfaceContainerLow());
+    const QString surfaceHigh = VmtTheme::colorName(VmtTheme::surfaceContainerHigh());
+    const QString outlineVariant = VmtTheme::colorName(VmtTheme::outlineVariant());
+    const QString onSurfaceVariant = VmtTheme::colorName(VmtTheme::onSurfaceVariant());
+
+    ui->tool_frame->setStyleSheet(
+        QStringLiteral("QFrame#tool_frame { background-color: %1; border: none;"
+                       " border-right: 1px solid %2; border-radius: 0; }")
+            .arg(surfaceLow, outlineVariant));
+    ui->compact_tool_bar->setStyleSheet(
+        QStringLiteral("QFrame#compact_tool_bar { background-color: %1; border: none;"
+                       " border-top: 1px solid %2; border-radius: 0; }")
+            .arg(surfaceLow, outlineVariant));
+    ui->label_status->setStyleSheet(
+        QStringLiteral("QLabel { color: %1; background: transparent; font-size: 12px;"
+                       " padding: 4px 8px; }")
+            .arg(onSurfaceVariant));
+    ui->label_title->setStyleSheet(VmtTheme::sectionTitleStyle());
+    ui->frame_5->setStyleSheet(
+        QStringLiteral("QFrame#frame_5 { background-color: %1; border: 1px solid %2;"
+                       " border-radius: 16px; }")
+            .arg(surfaceHigh, outlineVariant));
+
+    const QString captionStyle =
+        QStringLiteral("QLabel { color: %1; background: transparent; font-size: 11px;"
+                       " font-weight: 600; padding: 0px 2px; }")
+            .arg(onSurfaceVariant);
+    for (const ToolSection &section : std::as_const(_toolSections)) {
+        section.caption->setStyleSheet(captionStyle);
+        VmtTheme::applyIconToolBar(section.frame);
+    }
+    for (QFrame *separator : std::as_const(_compactSeparators)) {
+        separator->setStyleSheet(
+            QStringLiteral("QFrame { background-color: %1; border: none; }").arg(outlineVariant));
+    }
+    VmtTheme::applyIconToolBar(ui->compact_tool_bar);
+
+    if (QToolButton *closeButton = ui->button_inspector_close) {
+        closeButton->setStyleSheet(VmtTheme::iconToolButtonStyle());
+        VmtIcons::setButtonIcon(closeButton, QStringLiteral("close"));
+    }
+
+    QString panelCss;
+    if (_breakpoint == Breakpoint::Compact) {
+        panelCss = QStringLiteral(
+            "QFrame#properties_frame { background-color: %1; border: none;"
+            " border-top: 1px solid %2; border-top-left-radius: 24px;"
+            " border-top-right-radius: 24px; }").arg(surfaceLow, outlineVariant);
+    } else if (_breakpoint == Breakpoint::Medium) {
+        panelCss = QStringLiteral(
+            "QFrame#properties_frame { background-color: %1; border: none;"
+            " border-left: 1px solid %2; border-top-left-radius: 24px;"
+            " border-bottom-left-radius: 24px; }").arg(surfaceLow, outlineVariant);
+    } else {
+        panelCss = QStringLiteral(
+            "QFrame#properties_frame { background-color: %1; border: none;"
+            " border-left: 1px solid %2; }").arg(surfaceLow, outlineVariant);
+    }
+    ui->properties_frame->setStyleSheet(panelCss);
+}
+
+void FormEditorMachine::updateInspectorGeometry()
+{
+    if (_breakpoint == Breakpoint::Expanded || !_inspectorRequested) {
+        return;
+    }
+    if (ui->properties_frame->parentWidget() != this) {
+        return;
+    }
+
+    if (_breakpoint == Breakpoint::Medium) {
+        const int panelWidth = qBound(280, width() * 42 / 100, 400);
+        ui->properties_frame->setGeometry(width() - panelWidth, 0, panelWidth, height());
+    } else {
+        int wanted = ui->properties_frame->heightForWidth(width());
+        if (wanted <= 0) {
+            wanted = ui->properties_frame->sizeHint().height();
+        }
+        const int maxHeight = qMax(1, height() - 24);
+        const int minHeight = qMin(260, maxHeight);
+        const int panelHeight = qBound(minHeight, qMax(wanted, minHeight), maxHeight);
+        ui->properties_frame->setGeometry(0, height() - panelHeight, width(), panelHeight);
+    }
+    ui->properties_frame->raise();
+}
+
+void FormEditorMachine::resetSplitterSizes()
+{
+    const int total = qMax(width(), 320);
+    const int railWidth = (_breakpoint == Breakpoint::Expanded) ? 120
+                         : (_breakpoint == Breakpoint::Medium ? 64 : 0);
+    const bool hasInspector = ui->splitter->indexOf(ui->properties_frame) >= 0;
+
+    int inspectorWidth = 0;
+    if (hasInspector && _inspectorRequested) {
+        const int available = qMax(240, total - railWidth - 128);
+        inspectorWidth = qBound(240, _inspectorPreferredWidth, qMin(360, available));
+    }
+    const int canvasWidth = qMax(128, total - railWidth - inspectorWidth);
+
+    QList<int> sizes;
+    sizes << railWidth << canvasWidth;
+    if (hasInspector) {
+        sizes << inspectorWidth;
+    }
+    ui->splitter->setSizes(sizes);
+}
+
+void FormEditorMachine::setInspectorVisible(bool visible)
+{
+    const bool wasVisible = _inspectorRequested;
+    _inspectorRequested = visible;
+    if (!ui->properties_frame) {
+        return;
+    }
+
+    if (visible) {
+        ui->properties_frame->show();
+        if (_breakpoint == Breakpoint::Expanded) {
+            if (!wasVisible) {
+                resetSplitterSizes();
+            }
+        } else {
+            updateInspectorGeometry();
+            ui->properties_frame->raise();
+        }
+    } else {
+        ui->properties_frame->hide();
+        if (_breakpoint == Breakpoint::Expanded) {
+            resetSplitterSizes();
+        }
+    }
+}
+
+void FormEditorMachine::updateStatusForButton(QToolButton *button)
+{
+    if (!button) {
+        return;
+    }
+    const auto it = _toolMetadata.constFind(button->objectName());
+    if (it == _toolMetadata.constEnd()) {
+        return;
+    }
+    QString title = it.value().first;
+    QString description = it.value().second;
+    if (button == ui->_navi) {
+        title = tr("Explore mode");
+        description = button->isChecked()
+            ? tr("On — the canvas follows the selected machine.")
+            : tr("Off — the canvas stays where you leave it.");
+    }
+    ui->label_status->setText(QStringLiteral("%1 — %2").arg(title, description));
+}
+
+void FormEditorMachine::updateStatusFromState()
+{
+    if (!ui->label_status) {
+        return;
+    }
+    if (_form_complex_machines) {
+        ui->label_status->setText(
+            tr("Sub-machines — choose a sub-machine to place it on the diagram."));
+        return;
+    }
+    if (_tools_group) {
+        if (QToolButton *checked = qobject_cast<QToolButton*>(_tools_group->checkedButton())) {
+            updateStatusForButton(checked);
+            return;
+        }
+    }
+    if (ui->_navi->isChecked()) {
+        updateStatusForButton(ui->_navi);
+        return;
+    }
+    ui->label_status->setText(tr("Select a tool to edit the diagram."));
+}
+
+void FormEditorMachine::resizeEvent(QResizeEvent *event)
+{
+    QWidget::resizeEvent(event);
+    if (!_uiReady) {
+        return;
+    }
+    const Breakpoint next = breakpointForWidth(event->size().width());
+    if (!_breakpointApplied || next != _breakpoint) {
+        applyBreakpoint(next);
+    } else if (_breakpoint != Breakpoint::Expanded) {
+        updateInspectorGeometry();
+    }
+}
+
+void FormEditorMachine::changeEvent(QEvent *event)
+{
+    QWidget::changeEvent(event);
+    if (!_uiReady || _restyling || event->type() != QEvent::StyleChange) {
+        return;
+    }
+    _restyling = true;
+    applyThemeStyles();
+    _restyling = false;
 }
 
 
@@ -226,7 +680,7 @@ void FormEditorMachine::ExportMachine(){
                     QString msg;
                     msg.append("Error create file: " );
                     msg.append(imageWriter.errorString());
-                    QMessageBox::question( nullptr,"VMT",msg,QMessageBox::Ok,QMessageBox::Ok);
+                    VmtDialog::question( nullptr,"VMT",msg,QMessageBox::Ok,QMessageBox::Ok);
                 }
 
             }
@@ -267,14 +721,14 @@ void FormEditorMachine::ExportPlantUml()
     const QString content = VmtExportPlantUml::exportStateMachine(*machine);
     QFile file(filePath);
     if (!file.open(QIODevice::WriteOnly | QIODevice::Text)) {
-        QMessageBox::warning(this,
+        VmtDialog::warning(this,
                              tr("VMT"),
                              tr("Cannot write file: %1").arg(file.errorString()));
         return;
     }
 
     if (file.write(content.toUtf8()) < 0) {
-        QMessageBox::warning(this,
+        VmtDialog::warning(this,
                              tr("VMT"),
                              tr("Cannot write file: %1").arg(file.errorString()));
         return;
@@ -325,7 +779,7 @@ void FormEditorMachine::DisableAlphabit(){
         delete _form_alphabit;
         _form_alphabit = nullptr;
     }
-    ui->properties_frame->setHidden(true);
+    setInspectorVisible(false);
 }
 
 void FormEditorMachine::DisableCalculator(){
@@ -335,25 +789,35 @@ void FormEditorMachine::DisableCalculator(){
         delete _form_calculator;
         _form_calculator = nullptr;
     }
-    ui->properties_frame->setHidden(true);
+    setInspectorVisible(false);
 }
 
 
 void FormEditorMachine::EnableAlphabit(IVMTAlphabitSource* alphabit,const QString& msg,QPixmap &img){
     ScreenTools st;
-    if(_form_alphabit) DisableAlphabit();
+    if(_form_alphabit)
+    {
+        ui->properties->layout()->removeWidget(_form_alphabit);
+        delete _form_alphabit;
+        _form_alphabit = nullptr;
+    }
     if(!ui->properties->layout()) ui->properties->setLayout(new QHBoxLayout());
     ui->properties->layout()->setContentsMargins(0,0,0,0);
     ui->properties->layout()->addWidget(_form_alphabit = new FormAlphabit(alphabit,this,ui->properties));
     ui->label_title->setText(msg);
     ui->label_image->setPixmap(img.scaled(st.GetImageSize(),Qt::KeepAspectRatio, Qt::SmoothTransformation));
     ui->label_image->setText("");
-    ui->properties_frame->setHidden(false);
+    setInspectorVisible(true);
 }
 
 void FormEditorMachine::EnableCalculator(std::shared_ptr<IVMTMachine> machine){
     ScreenTools st;
-    if(_form_calculator) DisableCalculator();
+    if(_form_calculator)
+    {
+        ui->properties->layout()->removeWidget(_form_calculator);
+        delete _form_calculator;
+        _form_calculator = nullptr;
+    }
     if(!ui->properties->layout()) ui->properties->setLayout(new QHBoxLayout());
     ui->properties->layout()->setContentsMargins(0,0,0,0);
     ui->properties->layout()->addWidget(_form_calculator = new FormCalculator(machine,this,ui->properties));
@@ -361,7 +825,7 @@ void FormEditorMachine::EnableCalculator(std::shared_ptr<IVMTMachine> machine){
     ui->label_image->setPixmap(GetGraphics().GetImage(machine->GetImageType())->scaled(st.GetImageSize(),Qt::KeepAspectRatio, Qt::SmoothTransformation));
 
     ui->label_title->setText("Select machine power");
-    ui->properties_frame->setHidden(false);
+    setInspectorVisible(true);
 }
 
 
@@ -429,6 +893,7 @@ void FormEditorMachine::SetAction(std::shared_ptr<IVMTAction> action){
     }
 
     if(ui->widget_editor->GetAction()) ui->widget_editor->GetAction()->Enable(this);
+    updateStatusFromState();
 }
 
 void FormEditorMachine::on_tool_pointer_clicked()
@@ -533,16 +998,18 @@ void FormEditorMachine::EnableActionHint(const QString &hint,QPixmap& img){
     ui->label_title->setText(hint);
     ui->label_image->setPixmap(img.scaled(st.GetImageSize(),Qt::KeepAspectRatio, Qt::SmoothTransformation));
     ui->label_image->setText("");
-    ui->properties_frame->setHidden(false);
+    setInspectorVisible(true);
 }
 
 void FormEditorMachine::DisableActionHint(){
-    ui->properties_frame->setHidden(true);
+    setInspectorVisible(false);
 }
 
 void FormEditorMachine::refreshInterfaceIcons()
 {
     ui->widget_editor->applyTheme();
+    applyThemeStyles();
+    VmtIcons::refreshInterfaceIcons(this);
 
     ScreenTools st;
     if (!ui->properties_frame->isHidden()) {
@@ -569,15 +1036,22 @@ void FormEditorMachine::refreshInterfaceIcons()
 void FormEditorMachine::EnableFormComplexMachines(){
     ScreenTools st;
     const QPixmap img = VmtIcons::machinePixmap(MACHINE_COMPLEX);
-    if(_form_complex_machines) DisableFormComplexMachines();
+    if(_form_complex_machines)
+    {
+        ui->properties->layout()->removeWidget(_form_complex_machines);
+        delete _form_complex_machines;
+        _form_complex_machines = nullptr;
+    }
     if(!ui->properties->layout()) ui->properties->setLayout(new QHBoxLayout());
+    ui->properties->layout()->setContentsMargins(0,0,0,0);
     ui->properties->layout()->addWidget(_form_complex_machines = new FormComplexMachines(this,ui->properties,ui->_navi->isChecked()));
 
     ui->label_title->setText("Please select sub-machine name and click to diagram");
     ui->label_image->setPixmap(img.scaled(st.GetImageSize(),Qt::KeepAspectRatio, Qt::SmoothTransformation));
     ui->label_image->setText("");
 
-    ui->properties_frame->setHidden(false);
+    setInspectorVisible(true);
+    ui->label_status->setText(tr("Sub-machines — choose a sub-machine to place it on the diagram."));
 }
 
 void FormEditorMachine::DisableFormComplexMachines(){
@@ -587,7 +1061,7 @@ void FormEditorMachine::DisableFormComplexMachines(){
         delete _form_complex_machines;
         _form_complex_machines = nullptr;
     }
-    ui->properties_frame->setHidden(true);
+    setInspectorVisible(false);
 }
 
 void FormEditorMachine::EnableAnimation(bool enable){
@@ -603,4 +1077,5 @@ void FormEditorMachine::on_tool_complex_clicked()
 void FormEditorMachine::on__navi_clicked()
 {
   SetAction(std::shared_ptr<IVMTAction>(new VMTActionPointer(this,ui->_navi->isChecked())));
+  updateStatusForButton(ui->_navi);
 }

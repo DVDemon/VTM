@@ -128,8 +128,8 @@ cmake -B build -DBUILD_TESTS=OFF
 
 Установленный Qt-дистрибутив содержит только динамические frameworks, поэтому
 для статической линковки нужен отдельный статический Qt, собранный из
-исходников. Приложению нужны только модули `Core`, `Gui`, `Widgets` и `Test`
-(тесты), поэтому достаточно `qtbase`.
+исходников. Приложению нужны модули `Core`, `Gui`, `Widgets`, `Svg` (векторные
+иконки) и `Test` (тесты), поэтому собираются `qtbase` и `qtsvg`.
 
 ```bash
 # Исходники и сборка вне исходного дерева проекта
@@ -147,6 +147,19 @@ mkdir -p ~/Qt/build-qtbase-6.12.1-static && cd ~/Qt/build-qtbase-6.12.1-static
   CMAKE_OSX_DEPLOYMENT_TARGET=14.4
 cmake --build . --parallel "$(sysctl -n hw.ncpu)"
 cmake --install .
+
+# Дополнительный модуль Qt Svg (нужен для SVG-иконок)
+cd ~/Qt/src
+curl -LO https://download.qt.io/official_releases/qt/6.12/6.12.1/submodules/qtsvg-everywhere-src-6.12.1.tar.xz
+tar -xf qtsvg-everywhere-src-6.12.1.tar.xz
+mkdir -p ~/Qt/build-qtsvg-6.12.1-static && cd ~/Qt/build-qtsvg-6.12.1-static
+~/Qt/6.12.1/macos-static/bin/qt-configure-module \
+  ~/Qt/src/qtsvg-everywhere-src-6.12.1 -- \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DCMAKE_OSX_ARCHITECTURES=arm64 \
+  -DCMAKE_OSX_DEPLOYMENT_TARGET=14.4
+cmake --build . --parallel "$(sysctl -n hw.ncpu)"
+cmake --install .
 ```
 
 Сборка проекта со статическим Qt (обязательно отдельная директория):
@@ -161,8 +174,8 @@ cmake --build build-static -j"$(sysctl -n hw.ncpu)"
 ctest --test-dir build-static --output-on-failure
 ```
 
-В статической сборке CMake явно импортирует плагины `cocoa`, `macstyle`, GIF
-и ICO для приложения и `offscreen` для теста сериализации. Результат:
+В статической сборке CMake явно импортирует плагины `cocoa`, `macstyle`, GIF,
+ICO, SVG и SVG-icon для приложения и `offscreen` для теста сериализации. Результат:
 `build-static/VirtualTuringMachine/VTM.app`; проверка отсутствия динамического
 Qt — `otool -L build-static/VirtualTuringMachine/VTM.app/Contents/MacOS/VTM | grep -i qt`
 (вывод должен быть пустым).

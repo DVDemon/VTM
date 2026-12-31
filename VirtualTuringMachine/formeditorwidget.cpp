@@ -15,6 +15,10 @@ FormEditorWidget::FormEditorWidget(QWidget *parent) :
 {
     ui->setupUi(this);
     VmtTheme::polishWidgetTree(this);
+    setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    setMinimumSize(160, 160);
+    setFocusPolicy(Qt::StrongFocus);
+    setAttribute(Qt::WA_OpaquePaintEvent, true);
     applyTheme();
     this->setMouseTracking(true);
 
@@ -80,6 +84,10 @@ void FormEditorWidget::mouseDoubleClickEvent(QMouseEvent * ){
 }
 
 void FormEditorWidget::Center(){
+    if(!_machine){
+        update();
+        return;
+    }
     QRect rect = _canvas.ToScreen(_machine->GetBoundsWithChilds());
 
     _canvas.MoveInScreen(QPoint(-rect.topLeft().x(),-rect.topLeft().y()));

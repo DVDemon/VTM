@@ -10,6 +10,11 @@
 #include "interfaces/IVMTEnvironment.h"
 #include "interfaces/IVMTActionController.h"
 
+class QEvent;
+class QListWidgetItem;
+class QResizeEvent;
+class QShowEvent;
+
 namespace Ui {
 class FormCompilerMachine;
 }
@@ -24,6 +29,8 @@ public:
     void AfterUndo(std::shared_ptr<UIStateData> state_data) override;
     void OnLoaded() override;
     void ChangeZoom(int zoom);
+    /** Re-apply Material 3 token colors/fonts after a theme switch. */
+    void applyTheme();
 
     bool HasErrors();
 
@@ -46,10 +53,18 @@ public:
 
     ~FormCompilerMachine();
 
+protected:
+    void changeEvent(QEvent *event) override;
+    void resizeEvent(QResizeEvent *event) override;
+    void showEvent(QShowEvent *event) override;
+
 private slots:
     void on_list_errors_currentRowChanged(int currentRow);
+    void onProblemsToggle(bool checked);
 
 private:
+    enum class Breakpoint { Compact, Medium, Expanded };
+
     Ui::FormCompilerMachine *ui;
     std::vector<VMTError*> _errors;
 
@@ -61,7 +76,20 @@ private:
     void CheckAllCases(std::shared_ptr<VMTComplexMachine> p_Machine);
     void CheckDublicate(std::shared_ptr<VMTComplexMachine> p_Machine);
 
+    // Adaptive Material layout state
+    Breakpoint _breakpoint = Breakpoint::Expanded;
+    bool _problemsOpen = false;
+    bool _uiReady = false;
+    bool _applyingTheme = false;
+    bool _firstShowHandled = false;
+    int _layoutKey = -1;
 
+    void configureMaterialUi();
+    void styleProblemItem(QListWidgetItem *item) const;
+    void updateProblemsState(bool autoReveal);
+    void updateAdaptiveLayout(bool resetSizes);
+    void applySplitterSizes(bool horizontal, bool expanded);
+    static Breakpoint breakpointForWidth(int logicalWidth);
 };
 
 #endif // FORMCOMPILERMACHINE_H
