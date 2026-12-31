@@ -1,6 +1,7 @@
 #include "formeditorwidget.h"
 #include "ui_formeditorwidget.h"
 #include <QDateTime>
+#include <QGuiApplication>
 #include <QNativeGestureEvent>
 #include <QWheelEvent>
 #include <cmath>
@@ -93,6 +94,13 @@ void FormEditorWidget::applyZoomAt(int zoom, const QPoint& anchor)
 
 void FormEditorWidget::wheelEvent(QWheelEvent * event)
 {
+    // A trackpad right-drag may also emit scroll events. They must not turn
+    // the active pan gesture into a zoom.
+    if (_rightPanning || (event->buttons() & Qt::RightButton)
+        || (QGuiApplication::mouseButtons() & Qt::RightButton)) {
+        event->ignore();
+        return;
+    }
     if (event->angleDelta().y() == 0) {
         QWidget::wheelEvent(event);
         return;
@@ -118,6 +126,10 @@ void FormEditorWidget::wheelEvent(QWheelEvent * event)
 bool FormEditorWidget::event(QEvent * event)
 {
     if (event->type() == QEvent::NativeGesture) {
+        if (_rightPanning || (QGuiApplication::mouseButtons() & Qt::RightButton)) {
+            event->ignore();
+            return true;
+        }
         auto* gesture = static_cast<QNativeGestureEvent*>(event);
         if (gesture->gestureType() == Qt::ZoomNativeGesture) {
             const int current = static_cast<int>(_canvas.GetZoom());
