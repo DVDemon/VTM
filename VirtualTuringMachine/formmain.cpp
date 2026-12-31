@@ -77,6 +77,53 @@ QLabel* makeBadge(const QString& iconName, const QColor& background, const QColo
     return badge;
 }
 
+/** Transparent hero artwork stretched to the full width of its card. */
+class HeroArtwork final : public QWidget
+{
+public:
+    explicit HeroArtwork(const QPixmap& artwork, QWidget* parent)
+        : QWidget(parent), _artwork(artwork)
+    {
+        setObjectName(QStringLiteral("homeHeroIllustration"));
+        setAttribute(Qt::WA_TranslucentBackground, true);
+        setAttribute(Qt::WA_NoSystemBackground, true);
+        setAttribute(Qt::WA_TransparentForMouseEvents, true);
+        setAutoFillBackground(false);
+        setStyleSheet(QStringLiteral("background: transparent; border: none;"));
+        QSizePolicy policy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        policy.setHeightForWidth(true);
+        setSizePolicy(policy);
+        setMinimumHeight(96);
+    }
+
+    QSize sizeHint() const override { return QSize(560, 220); }
+    bool hasHeightForWidth() const override { return true; }
+    int heightForWidth(int widthValue) const override
+    {
+        if (_artwork.isNull() || _artwork.width() <= 0)
+            return 0;
+        return qMax(48, qRound(widthValue * qreal(_artwork.height()) / _artwork.width()));
+    }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        if (_artwork.isNull())
+            return;
+        QPainter painter(this);
+        painter.setRenderHint(QPainter::SmoothPixmapTransform, true);
+        painter.setRenderHint(QPainter::Antialiasing, true);
+        const QSizeF scaled = QSizeF(_artwork.size()).scaled(size(), Qt::KeepAspectRatio);
+        const QRectF target((width() - scaled.width()) / 2.0,
+                            (height() - scaled.height()) / 2.0,
+                            scaled.width(), scaled.height());
+        painter.drawPixmap(target, _artwork, QRectF(_artwork.rect()));
+    }
+
+private:
+    QPixmap _artwork;
+};
+
 QString focusedPrimaryCss()
 {
     return VmtTheme::primaryButtonStyle()
@@ -343,30 +390,15 @@ void FormMain::buildUi()
                               mixed(VmtTheme::onPrimaryContainer(), VmtTheme::primaryContainer(), 0.16), 14, 400, true, _heroCard);
     _heroLayout->addWidget(_heroSubtitle);
 
-    // Generated with the sd-studio MCP tool generate_schematic_qwen. The dark
-    // variant is selected at rebuild time, so a runtime theme switch swaps it.
+    // Generated with the sd-studio MCP tool generate_schematic_qwen and
+    // post-processed to a transparent PNG. The dark variant is selected at
+    // rebuild time, so a runtime theme switch swaps it.
     QPixmap heroArtwork(VmtTheme::isDarkMode()
-                            ? QStringLiteral(":/illustrations/hero_turing_qwen_dark.jpg")
-                            : QStringLiteral(":/illustrations/hero_turing_qwen.jpg"));
+                            ? QStringLiteral(":/illustrations/hero_turing_qwen_dark.png")
+                            : QStringLiteral(":/illustrations/hero_turing_qwen.png"));
     if (!heroArtwork.isNull()) {
-        auto* heroIllustration = new QLabel(_heroCard);
-        heroIllustration->setObjectName("homeHeroIllustration");
-        heroIllustration->setAlignment(Qt::AlignCenter);
-        heroIllustration->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-        heroIllustration->setStyleSheet(QStringLiteral("QLabel#homeHeroIllustration { background: transparent; border-radius: 20px; }"));
-        heroArtwork = heroArtwork.scaled(QSize(300, 180), Qt::KeepAspectRatio,
-                                         Qt::SmoothTransformation);
-        QPixmap rounded(heroArtwork.size());
-        rounded.fill(Qt::transparent);
-        QPainter artworkPainter(&rounded);
-        artworkPainter.setRenderHint(QPainter::Antialiasing, true);
-        QPainterPath clip;
-        clip.addRoundedRect(QRectF(rounded.rect()), 24, 24);
-        artworkPainter.setClipPath(clip);
-        artworkPainter.drawPixmap(0, 0, heroArtwork);
-        artworkPainter.end();
-        heroIllustration->setPixmap(rounded);
-        _heroLayout->addWidget(heroIllustration, 0, Qt::AlignCenter);
+        auto* heroIllustration = new HeroArtwork(heroArtwork, _heroCard);
+        _heroLayout->addWidget(heroIllustration);
     }
     heroColumnLayout->addWidget(_heroCard);
 

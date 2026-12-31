@@ -41,7 +41,31 @@ void updateTransitionBoundsFromPoints(const std::vector<QPoint>& points, QRect& 
 
 int routingStubLength(int gridStep)
 {
-    return std::max(gridStep * 2, 20);
+    // The start/end routing points must sit outside the node bounds plus the
+    // clearance margin (machine bounds include a 5 px padding). Otherwise A*
+    // sees the endpoint as being inside a wall and makes a pointless detour
+    // around the source/target card.
+    return std::max(gridStep * 2 + 16, 28);
+}
+
+int portOffsetFor(const std::vector<std::weak_ptr<IVMTTransition>>& transitions,
+                  const IVMTTransition* self)
+{
+    int index = -1;
+    int count = 0;
+    for (const std::weak_ptr<IVMTTransition>& weak : transitions) {
+        if (auto transition = weak.lock()) {
+            if (transition.get() == self) {
+                index = count;
+            }
+            ++count;
+        }
+    }
+    if (count <= 1 || index < 0) {
+        return 0;
+    }
+    const qreal raw = (index - (count - 1) / 2.0) * 10.0;
+    return qBound(-20, qRound(raw), 20);
 }
 
 void buildRubberBandRoute(const QPoint& startOutput,
@@ -644,16 +668,20 @@ void VMTTransitionImpl::Update([[maybe_unused]] IVMTEnvironment* environment){
         const int routeStub = routingStubLength(gridStep);
         const int clearanceMargin = gridStep * 2;
 
+        QPoint startPort = _start_point;
+        QPoint finishPort = _finish_point;
         if (auto ptr = _start_machine.lock()) {
-            _start_point = ptr->GetOutputPoint();
+            startPort = ptr->GetOutputPoint();
+            startPort.ry() += portOffsetFor(ptr->GetOutgoingTransitions(), this);
+            _start_point = startPort;
             _start_point.rx() += routeStub;
-            _start_point.setY(ptr->GetOutputPoint().y());
         }
 
         if (auto ptr = _finish_machine.lock()) {
-            _finish_point = ptr->GetInputPoint();
+            finishPort = ptr->GetInputPoint();
+            finishPort.ry() += portOffsetFor(ptr->GetIncomingTransitions(), this);
+            _finish_point = finishPort;
             _finish_point.rx() -= routeStub;
-            _finish_point.setY(ptr->GetInputPoint().y());
         }
 
         Pathfinder p;
@@ -682,39 +710,27 @@ void VMTTransitionImpl::Update([[maybe_unused]] IVMTEnvironment* environment){
                                 static_cast<int>(gridStep));
         if(!path.empty()){
              _points.clear();
-             if(auto ptr = _start_machine.lock()){
-                _points.push_back(ptr->GetOutputPoint());
-             } else _points.push_back(_start_point);
+             _points.push_back(startPort);
              for(const auto &p: path) _points.push_back(p);
-             if(auto ptr = _finish_machine.lock()){
-                _points.push_back(ptr->GetInputPoint());
-             } else _points.push_back(_finish_point);
+             _points.push_back(finishPort);
         } else
         {
             if(!_fixed)
             {
                 QPoint startOutput = _start_point;
                 QPoint finishInput = _finish_point;
-                if (auto ptr = _start_machine.lock()) {
-                    startOutput = ptr->GetOutputPoint();
-                }
-                if (auto ptr = _finish_machine.lock()) {
-                    finishInput = ptr->GetInputPoint();
-                }
+                startOutput = startPort;
+                finishInput = finishPort;
                 buildRubberBandRoute(startOutput, finishInput, routeStub, _points);
                 UpdateSegment(1, 2);
             } else
             {
-                if(auto ptr = _start_machine.lock()){
-                    _points[0]=ptr->GetOutputPoint();
-                } else _points[0]=_start_point;
+                _points[0]=startPort;
 
                 QPoint current = _points[0];
                 _points[1]=QPoint(current.rx()+routeStub,current.ry());
 
-                if(auto ptr = _finish_machine.lock()){
-                    _points[_points.size()-1]=ptr->GetInputPoint();
-                } else _points[_points.size()-1]=_finish_point;
+                _points[_points.size()-1]=finishPort;
 
                 current = _points[_points.size()-1];
                 _points[_points.size()-2]=QPoint(current.rx()-routeStub,current.ry());

@@ -243,7 +243,7 @@
     </qresource>
     <qresource prefix="/illustrations">
         <file alias="hero_turing.svg">Resources/illustrations/hero_turing.svg</file>
-        <file alias="hero_turing_qwen.jpg">Resources/illustrations/hero_turing_qwen.jpg</file>
-        <file alias="hero_turing_qwen_dark.jpg">Resources/illustrations/hero_turing_qwen_dark.jpg</file>
+        <file alias="hero_turing_qwen.png">Resources/illustrations/hero_turing_qwen.png</file>
+        <file alias="hero_turing_qwen_dark.png">Resources/illustrations/hero_turing_qwen_dark.png</file>
     </qresource>
 </RCC>

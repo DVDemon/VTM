@@ -11,6 +11,7 @@
 #include "vmttheme.h"
 #include "vmticons.h"
 #include "vmtdialog.h"
+#include "formeditorwidget.h"
 #include "configuration.h"
 #include <QApplication>
 #include <QMenu>
@@ -18,6 +19,8 @@
 #include <QResizeEvent>
 #include <QEvent>
 #include <QTimer>
+#include <QSlider>
+#include <QVBoxLayout>
 #include <QToolButton>
 
 MainWindow::MainWindow(QWidget *parent) :
@@ -83,15 +86,44 @@ MainWindow::MainWindow(QWidget *parent) :
 
     ui->slider_zoom->setMinimumWidth(0);
     ui->slider_zoom->setMaximumWidth(16);
-    ui->label_2->setMinimumWidth(0);
+    ui->label_2->setMinimumWidth(64);
+    ui->label_2->setMaximumWidth(64);
     ui->label_2->setAlignment(Qt::AlignCenter);
     if (ui->frame->layout()) {
         ui->frame->layout()->removeWidget(ui->frame_zoom);
     }
     ui->frame_zoom->setParent(ui->frame);
-    ui->frame_zoom->setFixedSize(64, 224);
+    ui->frame_zoom->setFixedSize(88, 300);
     ui->frame_zoom->raise();
     ui->widget_container->installEventFilter(this);
+    if (auto* zoomLayout = qobject_cast<QVBoxLayout*>(ui->frame_zoom->layout())) {
+        zoomLayout->setContentsMargins(8, 8, 8, 8);
+        zoomLayout->setSpacing(4);
+        auto* fitButton = new QToolButton(ui->frame_zoom);
+        fitButton->setObjectName(QStringLiteral("button_zoom_fit"));
+        fitButton->setText(tr("Fit all"));
+        fitButton->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        fitButton->setIconSize(QSize(20, 20));
+        fitButton->setToolTip(tr("Fit all (Вписать всё)"));
+        fitButton->setAccessibleName(tr("Fit all"));
+        fitButton->setCursor(Qt::PointingHandCursor);
+        fitButton->setMinimumHeight(48);
+        zoomLayout->addWidget(fitButton, 0, Qt::AlignHCenter);
+        connect(fitButton, &QToolButton::clicked, this, [this]() {
+            if (auto* editor = ui->widget_container->findChild<FormEditorWidget*>()) {
+                const int zoom = editor->FitToView();
+                ui->slider_zoom->setValue(zoom);
+            }
+            positionZoomOverlay();
+        });
+    }
+    ui->label_2->setText(QStringLiteral("%1%").arg(ui->slider_zoom->value()));
+    connect(ui->slider_zoom, &QSlider::valueChanged, this, [this](int value) {
+        if (_state) {
+            _state->OnZoomChanged(value);
+        }
+        ui->label_2->setText(QStringLiteral("%1%").arg(value));
+    });
     setupMaterialChrome();
 
    // st.ResizeSlider(ui->slider_zoom);
@@ -252,7 +284,7 @@ void MainWindow::positionZoomOverlay()
     const int margin = 16;
     int right = ui->frame->width() - margin;
     int bottom = ui->frame->height() - margin;
-    if (QWidget* canvas = ui->widget_container->findChild<QWidget*>(QStringLiteral("canvas_frame"))) {
+    if (QWidget* canvas = ui->widget_container->findChild<FormEditorWidget*>()) {
         if (canvas->isVisible()) {
             const QPoint topLeft = canvas->mapTo(ui->frame, QPoint(0, 0));
             right = topLeft.x() + canvas->width() - margin;

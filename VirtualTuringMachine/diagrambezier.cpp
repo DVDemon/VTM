@@ -9,25 +9,32 @@ namespace DiagramBezier {
 
 namespace {
 
-QPoint extrapolateStart(const std::vector<QPoint>& points)
+std::vector<QPointF> cleanRoutePoints(const std::vector<QPoint>& points)
 {
-    return points.front() + (points.front() - points[1]);
-}
-
-QPoint extrapolateEnd(const std::vector<QPoint>& points)
-{
-    return points.back() + (points.back() - points[points.size() - 2]);
-}
-
-QPoint pointAt(const std::vector<QPoint>& points, int index)
-{
-    if (index < 0) {
-        return extrapolateStart(points);
+    std::vector<QPointF> result;
+    for (const QPoint& point : points) {
+        if (result.empty() || result.back() != QPointF(point)) {
+            result.push_back(QPointF(point));
+        }
     }
-    if (index >= static_cast<int>(points.size())) {
-        return extrapolateEnd(points);
+
+    // Remove collinear intermediate grid points. They otherwise create tiny
+    // tangents and make the fitted spline wobble along straight segments.
+    for (size_t i = 1; i + 1 < result.size();) {
+        const QPointF a = result[i - 1];
+        const QPointF b = result[i];
+        const QPointF c = result[i + 1];
+        const QPointF ab = b - a;
+        const QPointF bc = c - b;
+        const qreal cross = ab.x() * bc.y() - ab.y() * bc.x();
+        const qreal dot = ab.x() * bc.x() + ab.y() * bc.y();
+        if (std::abs(cross) < 0.01 && dot >= 0.0) {
+            result.erase(result.begin() + static_cast<std::ptrdiff_t>(i));
+        } else {
+            ++i;
+        }
     }
-    return points[static_cast<size_t>(index)];
+    return result;
 }
 
 } // namespace
@@ -64,32 +71,42 @@ QPainterPath buildConnectorPath(const std::vector<QPoint>& points)
         return path;
     }
 
-    if (points.size() == 2) {
-        path.moveTo(points.front());
-        path.lineTo(points.back());
+    const std::vector<QPointF> route = cleanRoutePoints(points);
+    if (route.empty()) {
+        return path;
+    }
+    path.moveTo(route.front());
+    if (route.size() == 2) {
+        path.lineTo(route.back());
         return path;
     }
 
-    path.moveTo(points.front());
-    for (size_t i = 0; i + 1 < points.size(); ++i) {
-        const QPoint p0 = pointAt(points, static_cast<int>(i) - 1);
-        const QPoint p1 = points[i];
-        const QPoint p2 = points[i + 1];
-        const QPoint p3 = pointAt(points, static_cast<int>(i) + 2);
-
-        QPoint c1 = p1 + (p2 - p0) / 6;
-        QPoint c2 = p2 - (p3 - p1) / 6;
-
-        if (i == 0) {
-            c1.setY(p1.y());
+    // Round the orthogonal routing corners instead of interpolating through
+    // every grid point. The curve stays inside the routed corridor, keeps the
+    // horizontal right/left port tangents and never overshoots into a node.
+    constexpr qreal kCornerRadius = 16.0;
+    constexpr qreal kCornerHandle = 0.58;
+    for (size_t i = 1; i + 1 < route.size(); ++i) {
+        const QPointF previous = route[i - 1];
+        const QPointF corner = route[i];
+        const QPointF next = route[i + 1];
+        const QPointF v1 = previous - corner;
+        const QPointF v2 = next - corner;
+        const qreal len1 = std::hypot(v1.x(), v1.y());
+        const qreal len2 = std::hypot(v2.x(), v2.y());
+        if (len1 < 0.001 || len2 < 0.001) {
+            path.lineTo(corner);
+            continue;
         }
-        if (i + 1 == points.size() - 1) {
-            c2.setY(p2.y());
-        }
-
-        path.cubicTo(c1, c2, p2);
+        const qreal radius = std::min(kCornerRadius, std::min(len1, len2) * 0.45);
+        const QPointF enter = corner + v1 / len1 * radius;
+        const QPointF leave = corner + v2 / len2 * radius;
+        path.lineTo(enter);
+        const QPointF c1 = enter + (corner - enter) * kCornerHandle;
+        const QPointF c2 = leave + (corner - leave) * kCornerHandle;
+        path.cubicTo(c1, c2, leave);
     }
-
+    path.lineTo(route.back());
     return path;
 }
 

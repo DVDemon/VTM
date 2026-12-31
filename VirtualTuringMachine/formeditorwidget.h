@@ -25,6 +25,8 @@ class FormEditorWidget :
 public:
     explicit FormEditorWidget(QWidget *parent = 0);
     void SetZoom(size_t zoom);
+    /** Zoom and center the viewport so the complete machine fits on screen. */
+    int FitToView();
     void SetEnvironment(IVMTEnvironment *environment);
     UICanvas& GetCanvas();
     void SetComplexMachine(std::shared_ptr<VMTComplexMachine> m);

@@ -65,6 +65,8 @@ public:
     void endRoutingPass();
     std::vector<path_t> blockedPathsFor(const IVMTTransition* exclude) const;
     void recalculateRoutingForMachine(const std::shared_ptr<IVMTMachine>& machine, IVMTEnvironment* environment);
+    /** Re-route every transition, e.g. after a new obstacle/machine was added. */
+    void rerouteAllTransitions(IVMTEnvironment* environment);
 
     void RemoveComplexMachine(std::shared_ptr<VMTComplexMachine> machine);
     void RemoveMachine(std::shared_ptr<IVMTMachine> machine);

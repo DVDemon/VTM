@@ -49,6 +49,7 @@ bool VMTActionMachine::OnMousePressed(IVMTEnvironment* environment,[[maybe_unuse
         machine_add->Move(center,environment);
         complex_machine->AddMachine(machine_add);
         machine_add->Update(environment);
+        complex_machine->rerouteAllTransitions(environment);
         environment->Repaint(machine_add->GetBounds());
         if(_navi)
         _controller->SetAction(std::shared_ptr<IVMTAction>(new VMTActionPointer(_controller,machine_add,_navi)));

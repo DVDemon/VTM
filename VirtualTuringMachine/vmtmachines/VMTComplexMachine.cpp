@@ -320,6 +320,20 @@ void VMTComplexMachine::recalculateRoutingForMachine(const std::shared_ptr<IVMTM
     endRoutingPass();
 }
 
+void VMTComplexMachine::rerouteAllTransitions(IVMTEnvironment* environment)
+{
+    if (!_inner || !environment) {
+        return;
+    }
+    beginRoutingPass();
+    for (const std::shared_ptr<IVMTTransition>& transition : _inner->GetTransitionCollection()) {
+        if (transition) {
+            transition->Changed(environment);
+        }
+    }
+    endRoutingPass();
+}
+
 void VMTComplexMachine::RemoveComplexMachine(std::shared_ptr<VMTComplexMachine> machine){
     bool found = false;
     do{

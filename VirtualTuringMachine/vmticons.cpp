@@ -106,6 +106,7 @@ const QHash<QString, QString>& buttonIconNames()
         {QStringLiteral("tool_machine_copy"), QStringLiteral("content_copy")},
         {QStringLiteral("tool_complex"), QStringLiteral("account_tree")},
         {QStringLiteral("_navi"), QStringLiteral("explore")},
+        {QStringLiteral("button_zoom_fit"), QStringLiteral("fit_screen")},
     };
     return map;
 }

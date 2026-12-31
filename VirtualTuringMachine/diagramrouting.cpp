@@ -103,7 +103,15 @@ std::vector<path_t> DiagramRoutingPass::blockedPathsFor(const IVMTTransition* ex
         if (entry.transition == exclude) {
             continue;
         }
-        blockedPaths.push_back(entry.polyline);
+        // Use the live committed route when a transition has already been
+        // rerouted earlier in this pass; fall back to the snapshot before it
+        // has moved. This keeps newly created routes clear of each other.
+        std::vector<QPoint> current = entry.transition->GetCommittedRoutingPolyline();
+        if (current.size() >= 2) {
+            blockedPaths.push_back(current);
+        } else {
+            blockedPaths.push_back(entry.polyline);
+        }
     }
 
     return blockedPaths;

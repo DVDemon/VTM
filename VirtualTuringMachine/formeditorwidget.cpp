@@ -56,9 +56,42 @@ UICanvas& FormEditorWidget::GetCanvas(){
 }
 
 void FormEditorWidget::SetZoom(size_t zoom){
-    _canvas.SetZoom(zoom);
+    // Keep the world point at the viewport center fixed while scaling.
+    if (width() > 0 && height() > 0) {
+        QPoint viewportCenter(width() / 2, height() / 2);
+        const QPoint worldCenter = _canvas.FromScreen(viewportCenter);
+        _canvas.SetZoom(zoom);
+        _canvas.SetCenter(worldCenter, size());
+    } else {
+        _canvas.SetZoom(zoom);
+    }
     update();
 
+}
+
+int FormEditorWidget::FitToView()
+{
+    if (!_machine || width() <= 0 || height() <= 0) {
+        return static_cast<int>(_canvas.GetZoom());
+    }
+    const QRect bounds = _machine->GetBoundsWithChilds();
+    if (bounds.width() <= 0 || bounds.height() <= 0) {
+        return static_cast<int>(_canvas.GetZoom());
+    }
+
+    const int margin = 48;
+    // Keep the right side clear for the floating zoom/fit palette.
+    const int rightReserved = 112;
+    const qreal availableWidth = qMax(32, width() - margin * 2 - rightReserved);
+    const qreal availableHeight = qMax(32, height() - margin * 2);
+    const qreal factor = qMin(availableWidth / bounds.width(),
+                              availableHeight / bounds.height());
+    const int zoom = qBound(10, qRound(factor * 100.0), 200);
+    _canvas.SetZoom(static_cast<size_t>(zoom));
+    _canvas.SetCenter(bounds.center(), size());
+    _canvas.MoveInScreen(QPoint(-rightReserved / 2, 0));
+    update();
+    return zoom;
 }
 
 void FormEditorWidget::animate()

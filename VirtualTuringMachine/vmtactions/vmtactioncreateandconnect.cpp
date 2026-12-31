@@ -94,6 +94,7 @@ bool VMTActionCreateAndConnect::OnMousePressed(IVMTEnvironment* environment,[[ma
         complex_machine->AddMachine(_machine);
         complex_machine->AddTransition(_transition);
         _machine->Update(environment);
+        complex_machine->rerouteAllTransitions(environment);
         environment->Repaint(QRect());
 
         _transition = nullptr;
