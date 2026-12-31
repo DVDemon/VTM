@@ -372,6 +372,111 @@ path_t Pathfinder::GetPath(const QPoint& start,
         return pointBlocksPath(point, checker, blockedPaths, pathCorridor);
     };
 
+    // Try a small set of unconstrained orthogonal routes first. A* snaps its
+    // terminals to a coarse routing grid, which produces visible humps and
+    // even loops when two machine ports are close together. When one of these
+    // direct routes is free, it is the shortest route and has no grid detour.
+    const int directSampleStep = std::max(1, static_cast<int>(grid_size) / 4);
+    auto compactCandidate = [](path_t candidate) {
+        path_t compact;
+        for (const QPoint& point : candidate) {
+            if (!compact.empty() && compact.back() == point) {
+                continue;
+            }
+            while (compact.size() >= 2) {
+                const QPoint& a = compact[compact.size() - 2];
+                const QPoint& b = compact.back();
+                const QPoint ab = b - a;
+                const QPoint bc = point - b;
+                if (ab.x() * bc.y() - ab.y() * bc.x() == 0
+                    && ab.x() * bc.x() + ab.y() * bc.y() >= 0) {
+                    compact.pop_back();
+                } else {
+                    break;
+                }
+            }
+            compact.push_back(point);
+        }
+        return compact;
+    };
+    auto candidateIsClear = [&](const path_t& candidate) {
+        for (size_t i = 1; i < candidate.size(); ++i) {
+            if (!segmentClear(candidate[i - 1], candidate[i], combinedChecker,
+                              directSampleStep)) {
+                return false;
+            }
+        }
+        return candidate.size() >= 2;
+    };
+    auto candidateScore = [](const path_t& candidate) {
+        int length = 0;
+        int bends = 0;
+        for (size_t i = 1; i < candidate.size(); ++i) {
+            length += std::abs(candidate[i].x() - candidate[i - 1].x())
+                      + std::abs(candidate[i].y() - candidate[i - 1].y());
+            if (i >= 2) {
+                const QPoint& a = candidate[i - 2];
+                const QPoint& b = candidate[i - 1];
+                const QPoint& c = candidate[i];
+                if ((a.x() == b.x()) != (b.x() == c.x())) {
+                    ++bends;
+                }
+            }
+        }
+        int score = length + bends * 30;
+        if (candidate.size() >= 2) {
+            const QPoint& first = candidate[0];
+            const QPoint& second = candidate[1];
+            const QPoint& beforeLast = candidate[candidate.size() - 2];
+            const QPoint& last = candidate.back();
+            if (second.x() <= first.x()) {
+                score += 40;
+            }
+            if (last.x() <= beforeLast.x()) {
+                score += 40;
+            }
+        }
+        return score;
+    };
+
+    path_t bestDirect;
+    int bestDirectScore = std::numeric_limits<int>::max();
+    auto considerCandidate = [&](path_t candidate) {
+        candidate = compactCandidate(std::move(candidate));
+        // Keep the port tangents clean: the first segment must leave to the
+        // right and the last segment must arrive from the left. Other direct
+        // shapes would double back over the mandatory port stub and create an
+        // axis spike when the full output -> input polyline is assembled.
+        if (candidate.size() < 2
+            || candidate[1].x() <= candidate[0].x()
+            || candidate[candidate.size() - 1].x()
+                   <= candidate[candidate.size() - 2].x()) {
+            return;
+        }
+        if (!candidateIsClear(candidate)) {
+            return;
+        }
+        const int score = candidateScore(candidate);
+        if (score < bestDirectScore) {
+            bestDirectScore = score;
+            bestDirect = std::move(candidate);
+        }
+    };
+
+    if (start.x() < finish.x() && start.y() != finish.y()) {
+        const int middleX = start.x() + (finish.x() - start.x()) / 2;
+        considerCandidate({start, QPoint(middleX, start.y()),
+                           QPoint(middleX, finish.y()), finish});
+    }
+    if (start.y() != finish.y()) {
+        const int middleY = start.y() + (finish.y() - start.y()) / 2;
+        considerCandidate({start, QPoint(start.x(), middleY),
+                           QPoint(finish.x(), middleY), finish});
+    }
+    if (!bestDirect.empty()) {
+        return bestDirect;
+    }
+
     matrix.FillWalls(combinedChecker);
     matrix.markBlockedPaths(blockedPaths, pathCorridor);
 

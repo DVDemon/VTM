@@ -45,7 +45,7 @@ int routingStubLength(int gridStep)
     // clearance margin (machine bounds include a 5 px padding). Otherwise A*
     // sees the endpoint as being inside a wall and makes a pointless detour
     // around the source/target card.
-    return std::max(gridStep * 2 + 16, 28);
+    return std::max(gridStep * 2 + 8, 24);
 }
 
 int portOffsetFor(const std::vector<std::weak_ptr<IVMTTransition>>& transitions,
