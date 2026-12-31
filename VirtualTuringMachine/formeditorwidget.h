@@ -59,6 +59,8 @@ private:
     std::shared_ptr<IVMTAction>        _action;
     std::shared_ptr<VMTComplexMachine> _machine;
     qint64 _lastThrottledRepaintMs = 0;
+    bool _rightPanning = false;
+    QPoint _lastPanPos;
 };
 
 #endif // FORMEDITORWIDGET_H

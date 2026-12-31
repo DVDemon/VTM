@@ -19,6 +19,7 @@ FormEditorWidget::FormEditorWidget(QWidget *parent) :
     setMinimumSize(160, 160);
     setFocusPolicy(Qt::StrongFocus);
     setAttribute(Qt::WA_OpaquePaintEvent, true);
+    setContextMenuPolicy(Qt::NoContextMenu);
     applyTheme();
     this->setMouseTracking(true);
 
@@ -101,19 +102,57 @@ void FormEditorWidget::animate()
 }
 
 void FormEditorWidget::mouseMoveEvent(QMouseEvent * event){
+    if (_rightPanning) {
+        if (!(event->buttons() & Qt::RightButton)) {
+            _rightPanning = false;
+            unsetCursor();
+        } else {
+            const QPoint position = event->pos();
+            QPoint delta = position - _lastPanPos;
+            _lastPanPos = position;
+            if (!delta.isNull()) {
+                _canvas.MoveInScreen(delta);
+                update();
+            }
+            event->accept();
+            return;
+        }
+    }
     if(_action) _action->OnMouseMoved(_environment,event->pos(),_canvas.FromScreen(event->pos()));
 }
 
 void FormEditorWidget::mousePressEvent(QMouseEvent * event){
+    if (event->button() == Qt::RightButton) {
+        _rightPanning = true;
+        _lastPanPos = event->pos();
+        setCursor(Qt::ClosedHandCursor);
+        event->accept();
+        return;
+    }
     if(_action) _action->OnMousePressed(_environment,event->pos(),_canvas.FromScreen(event->pos()));
 }
 
 void FormEditorWidget::mouseReleaseEvent(QMouseEvent * event){
+    if (event->button() == Qt::RightButton && _rightPanning) {
+        _rightPanning = false;
+        unsetCursor();
+        event->accept();
+        return;
+    }
     if(_action) _action->OnMouseReleased(_environment,event->pos(),_canvas.FromScreen(event->pos()));
 }
 
-void FormEditorWidget::mouseDoubleClickEvent(QMouseEvent * ){
-
+void FormEditorWidget::mouseDoubleClickEvent(QMouseEvent * event){
+    if (event->button() == Qt::RightButton) {
+        _rightPanning = true;
+        _lastPanPos = event->pos();
+        setCursor(Qt::ClosedHandCursor);
+        event->accept();
+        return;
+    }
+    if (_action) {
+        _action->OnMousePressed(_environment, event->pos(), _canvas.FromScreen(event->pos()));
+    }
 }
 
 void FormEditorWidget::Center(){

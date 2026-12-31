@@ -216,7 +216,7 @@ void FormEditorMachine::setupToolMetadata()
     };
 
     addMeta(ui->tool_pointer, tr("Pointer"),
-            tr("Select, move and edit machines on the diagram."));
+            tr("Select, move and edit machines on the diagram. Right-drag the canvas to pan."));
     addMeta(ui->tool_translate, tr("Pan"),
             tr("Drag the canvas. Double-click the tool to center the diagram."));
     addMeta(ui->tool_machine_start, tr("Start"),
