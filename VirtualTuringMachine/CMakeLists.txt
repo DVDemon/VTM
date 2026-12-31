@@ -5,12 +5,15 @@ if(NOT CMAKE_PREFIX_PATH AND DEFINED ENV{QTDIR})
 endif()
 
 if(APPLE AND NOT CMAKE_PREFIX_PATH)
-  set(_qt5_mac_candidates
-      "$ENV{HOME}/Qt/5.15.2/clang_64"
-      "/opt/homebrew/opt/qt@5"
-      "/usr/local/opt/qt@5")
-  foreach(_qt_path IN LISTS _qt5_mac_candidates)
-    if(EXISTS "${_qt_path}/lib/cmake/Qt5/Qt5Config.cmake")
+  file(GLOB _qt_mac_candidates LIST_DIRECTORIES true
+       "$ENV{HOME}/Qt/6.*/macos" "$ENV{HOME}/Qt/6.*/clang_64"
+       "$ENV{HOME}/Qt/5.15.2/clang_64"
+       "/opt/homebrew/opt/qt" "/opt/homebrew/opt/qt@5"
+       "/usr/local/opt/qt" "/usr/local/opt/qt@5")
+  list(SORT _qt_mac_candidates ORDER DESCENDING)
+  foreach(_qt_path IN LISTS _qt_mac_candidates)
+    if(EXISTS "${_qt_path}/lib/cmake/Qt6/Qt6Config.cmake"
+       OR EXISTS "${_qt_path}/lib/cmake/Qt5/Qt5Config.cmake")
       list(APPEND CMAKE_PREFIX_PATH "${_qt_path}")
       break()
     endif()
@@ -22,11 +25,11 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-find_package(QT NAMES Qt5 REQUIRED COMPONENTS Core Gui Widgets)
-find_package(Qt5 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets)
 
 if(APPLE)
-  get_target_property(_qt_core_location Qt5::Core LOCATION)
+  get_target_property(_qt_core_location Qt${QT_VERSION_MAJOR}::Core LOCATION)
   if(_qt_core_location)
     get_filename_component(_qt_lib_dir "${_qt_core_location}" DIRECTORY)
     execute_process(
@@ -85,11 +88,22 @@ endif()
 
 if(APPLE AND NOT ANDROID)
   set_target_properties(${PROJECT_NAME} PROPERTIES MACOSX_BUNDLE ON)
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/MyAppInfo.plist")
+  # MyAppInfo.plist is used by qmake and names the executable
+  # VirtualTuringMachine; the CMake target is called VTM, so use a template
+  # that takes the executable name from the target.
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/CMakeInfo.plist.in")
     set_target_properties(
       ${PROJECT_NAME}
       PROPERTIES MACOSX_BUNDLE_INFO_PLIST
-                 "${CMAKE_CURRENT_SOURCE_DIR}/MyAppInfo.plist")
+                 "${CMAKE_CURRENT_SOURCE_DIR}/CMakeInfo.plist.in")
+  endif()
+  set(_vtm_icon "${CMAKE_CURRENT_SOURCE_DIR}/Resources/app.icns")
+  if(EXISTS "${_vtm_icon}")
+    set_source_files_properties("${_vtm_icon}" PROPERTIES
+                                MACOSX_PACKAGE_LOCATION "Resources")
+    target_sources(${PROJECT_NAME} PRIVATE "${_vtm_icon}")
+    set_target_properties(${PROJECT_NAME} PROPERTIES MACOSX_BUNDLE_ICON_FILE
+                                                     app.icns)
   endif()
 endif()
 

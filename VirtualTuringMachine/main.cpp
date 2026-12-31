@@ -6,6 +6,10 @@
 
 int main(int argc, char *argv[])
 {
+    // Resources are compiled into the static vtm_core library; reference the
+    // generated initializer explicitly so the linker does not drop it.
+    Q_INIT_RESOURCE(resources);
+
     QApplication a(argc, argv);
 
     QApplication::setApplicationName("Virtual Turing Machine");
