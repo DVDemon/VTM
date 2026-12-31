@@ -658,6 +658,56 @@ void VMTTransitionImpl::CalculateConditionsPoint([[maybe_unused]] bool fixed){
 #include "pathfinder.h"
 #include "diagramrouting.h"
 
+namespace {
+
+bool pointNearRoute(const QPoint& point, const std::vector<path_t>& routes, int tolerance)
+{
+    for (const path_t& route : routes) {
+        for (size_t i = 1; i < route.size(); ++i) {
+            const QPoint& a = route[i - 1];
+            const QPoint& b = route[i];
+            if (a.y() == b.y()) {
+                if (std::abs(point.y() - a.y()) <= tolerance
+                    && point.x() >= std::min(a.x(), b.x()) - tolerance
+                    && point.x() <= std::max(a.x(), b.x()) + tolerance) {
+                    return true;
+                }
+            } else if (a.x() == b.x()) {
+                if (std::abs(point.x() - a.x()) <= tolerance
+                    && point.y() >= std::min(a.y(), b.y()) - tolerance
+                    && point.y() <= std::max(a.y(), b.y()) + tolerance) {
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
+bool straightRouteClear(const QPoint& from,
+                        const QPoint& to,
+                        const MachineSpatialIndex& spatialIndex,
+                        const std::vector<path_t>& blockedPaths,
+                        int sampleStep,
+                        int corridor)
+{
+    if (from.x() != to.x() && from.y() != to.y()) {
+        return false;
+    }
+    const int distance = std::max(std::abs(to.x() - from.x()), std::abs(to.y() - from.y()));
+    const int step = std::max(1, sampleStep);
+    for (int offset = 0; offset <= distance; offset += step) {
+        const QPoint point(from.x() + (to.x() >= from.x() ? offset : -offset),
+                           from.y() + (to.y() >= from.y() ? offset : -offset));
+        if (spatialIndex.contains(point) || pointNearRoute(point, blockedPaths, corridor)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+} // namespace
+
 void VMTTransitionImpl::Update([[maybe_unused]] IVMTEnvironment* environment){
     if(_changed)
     {
@@ -701,6 +751,30 @@ void VMTTransitionImpl::Update([[maybe_unused]] IVMTEnvironment* environment){
             blockedPaths = parent_ptr->blockedPathsFor(this);
             spatialIndex.rebuild(parent_ptr->GetMachineCollection(), clearanceMargin);
         }
+
+        // Aligned ports with a free corridor should be connected by one clean
+        // horizontal/vertical segment. The coarse A* grid would otherwise add
+        // an unnecessary one-cell step (a visible hump) even on a straight
+        // connection between two machines on the same row/column.
+        const bool alignedHorizontally = _start_point.y() == _finish_point.y()
+                                         && _start_point.x() < _finish_point.x();
+        const bool alignedVertically = _start_point.x() == _finish_point.x()
+                                       && _start_point.y() != _finish_point.y();
+        if ((alignedHorizontally || alignedVertically)
+            && straightRouteClear(_start_point, _finish_point, spatialIndex, blockedPaths,
+                                  gridStep / 2, static_cast<int>(gridStep))) {
+            _points.clear();
+            _points.push_back(startPort);
+            _points.push_back(_start_point);
+            _points.push_back(_finish_point);
+            _points.push_back(finishPort);
+            finalizeTransitionPoints(_points);
+            refreshPaintBounds();
+            _changed = false;
+            _committedPoints = _points;
+            return;
+        }
+
         path_t path = p.GetPath(_start_point,
                                 _finish_point,
                                 total_bound,
