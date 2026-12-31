@@ -1,6 +1,7 @@
 #include "formdebugermachine.h"
 #include "vmticons.h"
 #include "ui_formdebugermachine.h"
+#include "formeditorwidget.h"
 #include "vmtproject.h"
 #include "vmtactions/vmtactiontranslate.h"
 #include "screentools.h"
@@ -74,6 +75,12 @@ FormDebugerMachine::FormDebugerMachine(QWidget *parent) :
 
     ui->widget_line->SetLine(_debugger.GetLine());
     ui->widget_editor->SetEnvironment(this);
+    connect(ui->widget_editor, &FormEditorWidget::zoomChanged, this,
+            [this](int zoom) {
+                if (_controller) {
+                    _controller->SyncZoom(zoom);
+                }
+            });
     ui->widget_editor->SetComplexMachine( _debugger.GetComplexMachine());
     ui->widget_editor->GetComplexMachine()->DeselectAll();
 

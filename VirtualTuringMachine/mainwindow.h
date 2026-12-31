@@ -45,6 +45,7 @@ public:
     void EnableOk(bool enable) override;
     void EnableCancel(bool enable) override;
     void EnableZoom(bool enable) override;
+    void SyncZoom(int zoom) override;
     void Enable4thExport(bool enable) override;
     void closeEvent (QCloseEvent *event) override;
     int  GetZoom() override;

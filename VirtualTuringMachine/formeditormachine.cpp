@@ -1,6 +1,7 @@
 #include "formeditormachine.h"
 #include "vmticons.h"
 #include "ui_formeditormachine.h"
+#include "formeditorwidget.h"
 #include "uistateeditormachine.h"
 #include "vmtproject.h"
 
@@ -54,6 +55,12 @@ FormEditorMachine::FormEditorMachine(QWidget *parent) :
     QString machine_name = VMTProject::GetInstance().GetCurrentMachineName();
 
     ui->widget_editor->SetEnvironment(this);
+    connect(ui->widget_editor, &FormEditorWidget::zoomChanged, this,
+            [this](int zoom) {
+                if (_controller) {
+                    _controller->SyncZoom(zoom);
+                }
+            });
    //*
 
 
@@ -216,7 +223,7 @@ void FormEditorMachine::setupToolMetadata()
     };
 
     addMeta(ui->tool_pointer, tr("Pointer"),
-            tr("Select, move and edit machines on the diagram. Right-drag the canvas to pan."));
+            tr("Select, move and edit machines on the diagram. Right-drag the canvas to pan; use the mouse wheel to zoom."));
     addMeta(ui->tool_translate, tr("Pan"),
             tr("Drag the canvas. Double-click the tool to center the diagram."));
     addMeta(ui->tool_machine_start, tr("Start"),

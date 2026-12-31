@@ -128,6 +128,8 @@ public:
     virtual void EnableCancel(bool enable) = 0;
 
     virtual void EnableZoom(bool enable) = 0;
+    /** Reflect a zoom initiated inside a canvas (wheel/pinch) in the shell UI. */
+    virtual void SyncZoom(int) {}
     virtual int  GetZoom() = 0;
 
     virtual ~StateController() = default;

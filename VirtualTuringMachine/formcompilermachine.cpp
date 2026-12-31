@@ -1,5 +1,6 @@
 #include "formcompilermachine.h"
 #include "ui_formcompilermachine.h"
+#include "formeditorwidget.h"
 #include "vmtproject.h"
 #include "vmtactions/vmtactiontranslate.h"
 #include "vmticons.h"
@@ -69,6 +70,12 @@ FormCompilerMachine::FormCompilerMachine(QWidget *parent) :
     configureMaterialUi();
 
     ui->widget_editor->SetEnvironment(this);
+    connect(ui->widget_editor, &FormEditorWidget::zoomChanged, this,
+            [this](int zoom) {
+                if (_controller) {
+                    _controller->SyncZoom(zoom);
+                }
+            });
 
     _uiReady = true;
     applyTheme();

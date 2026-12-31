@@ -1,6 +1,9 @@
 #include "formeditorwidget.h"
 #include "ui_formeditorwidget.h"
 #include <QDateTime>
+#include <QNativeGestureEvent>
+#include <QWheelEvent>
+#include <cmath>
 #include "screentools.h"
 #include "vmttheme.h"
 
@@ -68,6 +71,68 @@ void FormEditorWidget::SetZoom(size_t zoom){
     }
     update();
 
+}
+
+void FormEditorWidget::applyZoomAt(int zoom, const QPoint& anchor)
+{
+    const int current = static_cast<int>(_canvas.GetZoom());
+    const int target = qBound(1, zoom, 200);
+    if (target == current) {
+        return;
+    }
+    QPoint anchorPoint = anchor;
+    const QPoint worldAnchor = _canvas.FromScreen(anchorPoint);
+    _canvas.SetZoom(static_cast<size_t>(target));
+    const qreal factor = static_cast<qreal>(target) / 100.0;
+    QPoint& center = _canvas.GetCenter();
+    center.setX(qRound(anchor.x() / factor - worldAnchor.x()));
+    center.setY(qRound(anchor.y() / factor - worldAnchor.y()));
+    update();
+    emit zoomChanged(target);
+}
+
+void FormEditorWidget::wheelEvent(QWheelEvent * event)
+{
+    if (event->angleDelta().y() == 0) {
+        QWidget::wheelEvent(event);
+        return;
+    }
+    _wheelAccumulator += event->angleDelta().y();
+    const int steps = _wheelAccumulator / 120;
+    _wheelAccumulator -= steps * 120;
+    if (steps == 0) {
+        event->accept();
+        return;
+    }
+    const int current = static_cast<int>(_canvas.GetZoom());
+    const int target = qBound(1, qRound(current * std::pow(1.15, steps)), 200);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+    const QPoint anchor = event->position().toPoint();
+#else
+    const QPoint anchor = event->pos();
+#endif
+    applyZoomAt(target, anchor);
+    event->accept();
+}
+
+bool FormEditorWidget::event(QEvent * event)
+{
+    if (event->type() == QEvent::NativeGesture) {
+        auto* gesture = static_cast<QNativeGestureEvent*>(event);
+        if (gesture->gestureType() == Qt::ZoomNativeGesture) {
+            const int current = static_cast<int>(_canvas.GetZoom());
+            const int target = qBound(1, qRound(current * (1.0 + gesture->value())), 200);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 0, 0)
+            const QPoint anchor = gesture->position().toPoint();
+#else
+            const QPoint anchor = gesture->pos();
+#endif
+            applyZoomAt(target, anchor);
+            event->accept();
+            return true;
+        }
+    }
+    return QWidget::event(event);
 }
 
 int FormEditorWidget::FitToView()

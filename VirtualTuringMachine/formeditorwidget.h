@@ -44,8 +44,13 @@ public:
 public slots:
     void animate();
 
+signals:
+    void zoomChanged(int zoom);
+
 protected:
     QPoint& GetPaintAreaOffset();
+    void wheelEvent(QWheelEvent * event) Q_DECL_OVERRIDE;
+    bool event(QEvent * event) Q_DECL_OVERRIDE;
     void mouseMoveEvent(QMouseEvent * event) Q_DECL_OVERRIDE;
     void mousePressEvent(QMouseEvent * event) Q_DECL_OVERRIDE;
     void mouseReleaseEvent(QMouseEvent * event) Q_DECL_OVERRIDE;
@@ -61,6 +66,8 @@ private:
     qint64 _lastThrottledRepaintMs = 0;
     bool _rightPanning = false;
     QPoint _lastPanPos;
+    int _wheelAccumulator = 0;
+    void applyZoomAt(int zoom, const QPoint& anchor);
 };
 
 #endif // FORMEDITORWIDGET_H

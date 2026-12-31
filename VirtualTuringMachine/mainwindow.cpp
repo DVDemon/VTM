@@ -596,6 +596,20 @@ int  MainWindow::GetZoom(){
     return ui->slider_zoom->sliderPosition();
 }
 
+void MainWindow::SyncZoom(int zoom)
+{
+    if (!ui || !ui->slider_zoom) {
+        return;
+    }
+    const int bounded = qBound(ui->slider_zoom->minimum(), zoom, ui->slider_zoom->maximum());
+    if (ui->slider_zoom->value() != bounded) {
+        ui->slider_zoom->blockSignals(true);
+        ui->slider_zoom->setValue(bounded);
+        ui->slider_zoom->blockSignals(false);
+    }
+    ui->label_2->setText(QStringLiteral("%1%").arg(bounded));
+}
+
 
 void MainWindow::on_button_debug_back_clicked()
 {
