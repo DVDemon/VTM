@@ -19,6 +19,7 @@
 #include <QResizeEvent>
 #include <QEvent>
 #include <QTimer>
+#include <QIcon>
 #include <QSlider>
 #include <QVBoxLayout>
 #include <QToolButton>
@@ -99,6 +100,8 @@ MainWindow::MainWindow(QWidget *parent) :
     if (auto* zoomLayout = qobject_cast<QVBoxLayout*>(ui->frame_zoom->layout())) {
         zoomLayout->setContentsMargins(8, 8, 8, 8);
         zoomLayout->setSpacing(4);
+        zoomLayout->setAlignment(ui->slider_zoom, Qt::AlignHCenter);
+        zoomLayout->setAlignment(ui->label_2, Qt::AlignHCenter);
         auto* fitButton = new QToolButton(ui->frame_zoom);
         fitButton->setObjectName(QStringLiteral("button_zoom_fit"));
         fitButton->setText(tr("Fit all"));
@@ -198,6 +201,15 @@ void MainWindow::setupMaterialChrome()
     _overflow_button->setMenu(menu);
     ui->frame_header->layout()->addWidget(_overflow_button);
     _overflow_button->setVisible(false);
+
+    // Keep the theme switch at the far right, after the contextual debug
+    // transport controls, so Run/Step never overlap it.
+    if (auto* headerLayout = qobject_cast<QHBoxLayout*>(ui->frame_header->layout())) {
+        headerLayout->removeWidget(ui->button_theme);
+        const int overflowIndex = headerLayout->indexOf(_overflow_button);
+        headerLayout->insertWidget(overflowIndex >= 0 ? overflowIndex : headerLayout->count(),
+                                   ui->button_theme);
+    }
 }
 
 void MainWindow::setActionAvailable(QToolButton* button, bool available)
@@ -673,9 +685,17 @@ void MainWindow::updateThemeButton()
     ui->button_theme->setChecked(dark);
     ui->button_theme->blockSignals(false);
     ui->button_theme->setText(QString());
-    VmtIcons::setButtonIcon(ui->button_theme,
-                            dark ? QStringLiteral("light_mode")
-                                 : QStringLiteral("dark_mode"));
+    ui->button_theme->setToolButtonStyle(Qt::ToolButtonIconOnly);
+    ui->button_theme->setIconSize(QSize(24, 24));
+    const QColor iconColor = dark ? VmtTheme::onPrimaryContainer()
+                                  : VmtTheme::onSurfaceVariant();
+    const QString iconName = dark ? QStringLiteral("light_mode")
+                                  : QStringLiteral("dark_mode");
+    QIcon sunMoonIcon;
+    for (int size : {20, 24, 32}) {
+        sunMoonIcon.addPixmap(VmtIcons::themedPixmap(iconName, iconColor, size));
+    }
+    ui->button_theme->setIcon(sunMoonIcon);
     ui->button_theme->setToolTip(dark ? tr("Switch to light theme")
                                       : tr("Switch to dark theme"));
     ui->button_theme->setAccessibleName(ui->button_theme->toolTip());

@@ -105,7 +105,6 @@ const QHash<QString, QString>& buttonIconNames()
         {QStringLiteral("tool_machine_lambda"), QStringLiteral("functions")},
         {QStringLiteral("tool_machine_copy"), QStringLiteral("content_copy")},
         {QStringLiteral("tool_complex"), QStringLiteral("account_tree")},
-        {QStringLiteral("_navi"), QStringLiteral("explore")},
         {QStringLiteral("button_zoom_fit"), QStringLiteral("fit_screen")},
     };
     return map;
@@ -271,10 +270,6 @@ void VmtIcons::loadMachineIcons(std::vector<QPixmap*>& out)
 
 QString VmtIcons::iconNameForButton(const QString& objectName)
 {
-    if (objectName == QLatin1String("button_theme")) {
-        return VmtTheme::isDarkMode() ? QStringLiteral("light_mode")
-                                      : QStringLiteral("dark_mode");
-    }
     return buttonIconNames().value(objectName);
 }
 

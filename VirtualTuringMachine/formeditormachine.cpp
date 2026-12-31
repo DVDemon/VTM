@@ -101,9 +101,6 @@ FormEditorMachine::FormEditorMachine(QWidget *parent) :
     _tools_group->addButton(ui->tool_complex);
     _tools_group->setExclusive(true);
 
-    ui->_navi->setCheckable(true);
-    ui->_navi->setChecked(false);
-
     ui->splitter->setStretchFactor(0, 0);
     ui->splitter->setStretchFactor(1, 1);
     ui->splitter->setStretchFactor(2, 0);
@@ -153,8 +150,7 @@ void FormEditorMachine::buildToolPalette()
                         << QStringLiteral("tool_machine_right") << QStringLiteral("tool_machine_left_word")
                         << QStringLiteral("tool_machine_right_word") << QStringLiteral("tool_machine_copy") },
         { "frame_navi", "tool_caption_connect", tr("Link"),
-          QStringList() << QStringLiteral("tool_link") << QStringLiteral("tool_complex")
-                        << QStringLiteral("_navi") },
+          QStringList() << QStringLiteral("tool_link") << QStringLiteral("tool_complex") },
         { "tools_delete_frame", "tool_caption_delete", tr("Delete"),
           QStringList() << QStringLiteral("tool_trash") },
     };
@@ -246,8 +242,6 @@ void FormEditorMachine::setupToolMetadata()
             tr("Connect two machines with a transition."));
     addMeta(ui->tool_complex, tr("Sub-machines"),
             tr("Insert an existing sub-machine into the diagram."));
-    addMeta(ui->_navi, tr("Explore mode"),
-            tr("Turn explore mode on or off. When on, the canvas follows the selected machine."));
     addMeta(ui->tool_trash, tr("Delete"),
             tr("Delete a machine or transition from the diagram."));
 
@@ -513,12 +507,6 @@ void FormEditorMachine::updateStatusForButton(QToolButton *button)
     }
     QString title = it.value().first;
     QString description = it.value().second;
-    if (button == ui->_navi) {
-        title = tr("Explore mode");
-        description = button->isChecked()
-            ? tr("On — the canvas follows the selected machine.")
-            : tr("Off — the canvas stays where you leave it.");
-    }
     ui->label_status->setText(QStringLiteral("%1 — %2").arg(title, description));
 }
 
@@ -537,10 +525,6 @@ void FormEditorMachine::updateStatusFromState()
             updateStatusForButton(checked);
             return;
         }
-    }
-    if (ui->_navi->isChecked()) {
-        updateStatusForButton(ui->_navi);
-        return;
     }
     ui->label_status->setText(tr("Select a tool to edit the diagram."));
 }
@@ -605,7 +589,7 @@ void FormEditorMachine::Undo(){
 
 void FormEditorMachine::OnKeyPressed(QKeyEvent* event){
  if(event->key() == Qt::Key_Escape){
-   this->SetAction(std::shared_ptr<IVMTAction>(new VMTActionPointer(this,ui->_navi->isChecked())));
+   this->SetAction(std::shared_ptr<IVMTAction>(new VMTActionPointer(this,false)));
  } else if(event->key() == Qt::Key_Space){
      if(!_action_space){
       _action_space = ui->widget_editor->GetAction();
@@ -770,7 +754,7 @@ void FormEditorMachine::ChangeZoom(size_t zoom){
 void FormEditorMachine::keyPressEvent (QKeyEvent* event) {
 
 if (event->key () == Qt::Key_Escape) {
-         SetAction(std::shared_ptr<IVMTAction>(new VMTActionPointer(this,ui->_navi->isChecked())));
+         SetAction(std::shared_ptr<IVMTAction>(new VMTActionPointer(this,false)));
          ui->tool_pointer->setChecked(true);
         }
 
@@ -905,7 +889,7 @@ void FormEditorMachine::SetAction(std::shared_ptr<IVMTAction> action){
 
 void FormEditorMachine::on_tool_pointer_clicked()
 {
-    SetAction(std::shared_ptr<IVMTAction>(new VMTActionPointer(this,ui->_navi->isChecked())));
+    SetAction(std::shared_ptr<IVMTAction>(new VMTActionPointer(this,false)));
 }
 
 void FormEditorMachine::on_tool_link_clicked()
@@ -941,7 +925,7 @@ void FormEditorMachine::on_tool_machine_start_clicked()
     SetAction(std::shared_ptr<IVMTAction>(new VMTActionMachine(this,
                                                                VMTMachineStub::CreateMachineByID(
                                                                    IVMTMachine::MachineType::MT_START,
-                                                                   this->GetMachine()),ui->_navi->isChecked())));
+                                                                   this->GetMachine()),false)));
 }
 
 void FormEditorMachine::on_tool_machine_lambda_clicked()
@@ -949,7 +933,7 @@ void FormEditorMachine::on_tool_machine_lambda_clicked()
     SetAction(std::shared_ptr<IVMTAction>(new VMTActionMachine(this,
                                                                VMTMachineStub::CreateMachineByID(
                                                                    IVMTMachine::MachineType::MT_WRITE,
-                                                                   this->GetMachine()),ui->_navi->isChecked())));
+                                                                   this->GetMachine()),false)));
 }
 
 void FormEditorMachine::on_tool_machine_finish_clicked()
@@ -957,7 +941,7 @@ void FormEditorMachine::on_tool_machine_finish_clicked()
     SetAction(std::shared_ptr<IVMTAction>(new VMTActionMachine(this,
                                                                VMTMachineStub::CreateMachineByID(
                                                                    IVMTMachine::MachineType::MT_FINISH,
-                                                                   this->GetMachine()),ui->_navi->isChecked())));
+                                                                   this->GetMachine()),false)));
 }
 
 void FormEditorMachine::on_tool_machine_left_clicked()
@@ -965,7 +949,7 @@ void FormEditorMachine::on_tool_machine_left_clicked()
     SetAction(std::shared_ptr<IVMTAction>(new VMTActionMachine(this,
                                                                VMTMachineStub::CreateMachineByID(
                                                                    IVMTMachine::MachineType::MT_LEFT,
-                                                                   this->GetMachine()),ui->_navi->isChecked())));
+                                                                   this->GetMachine()),false)));
 }
 
 void FormEditorMachine::on_tool_machine_right_clicked()
@@ -973,7 +957,7 @@ void FormEditorMachine::on_tool_machine_right_clicked()
     SetAction(std::shared_ptr<IVMTAction>(new VMTActionMachine(this,
                                                                VMTMachineStub::CreateMachineByID(
                                                                    IVMTMachine::MachineType::MT_RIGHT,
-                                                                   this->GetMachine()),ui->_navi->isChecked())));
+                                                                   this->GetMachine()),false)));
 }
 
 void FormEditorMachine::on_tool_machine_left_word_clicked()
@@ -981,7 +965,7 @@ void FormEditorMachine::on_tool_machine_left_word_clicked()
     SetAction(std::shared_ptr<IVMTAction>(new VMTActionMachine(this,
                                                                VMTMachineStub::CreateMachineByID(
                                                                    IVMTMachine::MachineType::MT_LEFT_WORD,
-                                                                   this->GetMachine()),ui->_navi->isChecked())));
+                                                                   this->GetMachine()),false)));
 }
 
 void FormEditorMachine::on_tool_machine_right_word_clicked()
@@ -989,7 +973,7 @@ void FormEditorMachine::on_tool_machine_right_word_clicked()
     SetAction(std::shared_ptr<IVMTAction>(new VMTActionMachine(this,
                                                                VMTMachineStub::CreateMachineByID(
                                                                    IVMTMachine::MachineType::MT_RIGHT_WORD,
-                                                                   this->GetMachine()),ui->_navi->isChecked())));
+                                                                   this->GetMachine()),false)));
 }
 
 void FormEditorMachine::on_tool_machine_copy_clicked()
@@ -997,7 +981,7 @@ void FormEditorMachine::on_tool_machine_copy_clicked()
     SetAction(std::shared_ptr<IVMTAction>(new VMTActionMachine(this,
                                                                VMTMachineStub::CreateMachineByID(
                                                                    IVMTMachine::MachineType::MT_COPY,
-                                                                   this->GetMachine()),ui->_navi->isChecked())));
+                                                                   this->GetMachine()),false)));
 }
 
 void FormEditorMachine::EnableActionHint(const QString &hint,QPixmap& img){
@@ -1051,7 +1035,7 @@ void FormEditorMachine::EnableFormComplexMachines(){
     }
     if(!ui->properties->layout()) ui->properties->setLayout(new QHBoxLayout());
     ui->properties->layout()->setContentsMargins(0,0,0,0);
-    ui->properties->layout()->addWidget(_form_complex_machines = new FormComplexMachines(this,ui->properties,ui->_navi->isChecked()));
+    ui->properties->layout()->addWidget(_form_complex_machines = new FormComplexMachines(this,ui->properties,false));
 
     ui->label_title->setText("Please select sub-machine name and click to diagram");
     ui->label_image->setPixmap(img.scaled(st.GetImageSize(),Qt::KeepAspectRatio, Qt::SmoothTransformation));
@@ -1079,10 +1063,4 @@ void FormEditorMachine::on_tool_complex_clicked()
 {
     SetAction(std::shared_ptr<IVMTAction>(new VMTActionTranslate(this)));
     EnableFormComplexMachines();
-}
-
-void FormEditorMachine::on__navi_clicked()
-{
-  SetAction(std::shared_ptr<IVMTAction>(new VMTActionPointer(this,ui->_navi->isChecked())));
-  updateStatusForButton(ui->_navi);
 }

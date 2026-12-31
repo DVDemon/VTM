@@ -108,7 +108,6 @@ private slots:
 
     void on_tool_complex_clicked();
 
-    void on__navi_clicked();
 
 private:
     enum class Breakpoint {
