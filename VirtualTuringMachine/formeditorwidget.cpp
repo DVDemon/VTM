@@ -88,7 +88,8 @@ void FormEditorWidget::Center(){
 
 void FormEditorWidget::Paint(UICanvas& canvas,const QRect rect){
     canvas.Paint(*canvas.GetPainter(),rect,rect);
-    if(_machine) _machine->PaintDiagram(canvas,rect);
+    const QRect worldRect = canvas.FromScreen(rect);
+    if(_machine) _machine->PaintDiagram(canvas,worldRect);
 }
 
 void FormEditorWidget::Repaint(const QRect &real_rect){
@@ -125,8 +126,11 @@ void FormEditorWidget::paintEvent(QPaintEvent *event)
     QRect bounds;
     bounds.setSize(this->size());
     _canvas.Paint(painter,event->rect(),bounds);
-    if(_machine) _machine->PaintDiagram(_canvas,event->rect());
-    if(_action) _action->Paint(_canvas,event->rect());
+    // Painter operates in widget (screen) coordinates; diagram culling must
+    // use the corresponding world rectangle.
+    const QRect worldRect = _canvas.FromScreen(event->rect());
+    if(_machine) _machine->PaintDiagram(_canvas,worldRect);
+    if(_action) _action->Paint(_canvas,worldRect);
     painter.end();
 }
 

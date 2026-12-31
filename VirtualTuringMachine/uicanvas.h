@@ -48,6 +48,7 @@ class UICanvas
 protected:
     QBrush _brush_background;
     QPen   _pen_net;
+    QPen   _pen_net_major;
     QPen   _pen_foreground;
     QPen   _pen_selected;
     QPen   _pen_error;

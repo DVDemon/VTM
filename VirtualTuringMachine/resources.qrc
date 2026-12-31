@@ -176,4 +176,69 @@
         <file>images/toolbars/debug/undo.png</file>
         <file>config/exercises.xml</file>
     </qresource>
+    <qresource prefix="/fonts">
+        <file>fonts/Roboto-Regular.ttf</file>
+        <file>fonts/Roboto-Medium.ttf</file>
+        <file>fonts/Roboto-Bold.ttf</file>
+        <file>fonts/RobotoMono-Regular.ttf</file>
+        <file>fonts/RobotoMono-Medium.ttf</file>
+        <file>fonts/RobotoMono-Bold.ttf</file>
+    </qresource>
+    <qresource prefix="/icons">
+        <file>icons/account_tree.svg</file>
+        <file>icons/add.svg</file>
+        <file>icons/add_box.svg</file>
+        <file>icons/add_comment.svg</file>
+        <file>icons/arrow_selector_tool.svg</file>
+        <file>icons/brightness_auto.svg</file>
+        <file>icons/cancel.svg</file>
+        <file>icons/center_focus_strong.svg</file>
+        <file>icons/check.svg</file>
+        <file>icons/check_circle.svg</file>
+        <file>icons/chevron_left.svg</file>
+        <file>icons/chevron_right.svg</file>
+        <file>icons/close.svg</file>
+        <file>icons/code.svg</file>
+        <file>icons/content_copy.svg</file>
+        <file>icons/dark_mode.svg</file>
+        <file>icons/delete.svg</file>
+        <file>icons/east.svg</file>
+        <file>icons/error.svg</file>
+        <file>icons/explore.svg</file>
+        <file>icons/first_page.svg</file>
+        <file>icons/fit_screen.svg</file>
+        <file>icons/folder.svg</file>
+        <file>icons/folder_open.svg</file>
+        <file>icons/functions.svg</file>
+        <file>icons/help.svg</file>
+        <file>icons/info.svg</file>
+        <file>icons/keyboard_double_arrow_left.svg</file>
+        <file>icons/keyboard_double_arrow_right.svg</file>
+        <file>icons/last_page.svg</file>
+        <file>icons/light_mode.svg</file>
+        <file>icons/lightbulb.svg</file>
+        <file>icons/link.svg</file>
+        <file>icons/more_vert.svg</file>
+        <file>icons/notes.svg</file>
+        <file>icons/pan_tool.svg</file>
+        <file>icons/pause.svg</file>
+        <file>icons/play_arrow.svg</file>
+        <file>icons/play_circle.svg</file>
+        <file>icons/playlist_play.svg</file>
+        <file>icons/save.svg</file>
+        <file>icons/school.svg</file>
+        <file>icons/skip_next.svg</file>
+        <file>icons/step_into.svg</file>
+        <file>icons/stop.svg</file>
+        <file>icons/stop_circle.svg</file>
+        <file>icons/switch_access_shortcut.svg</file>
+        <file>icons/terminal.svg</file>
+        <file>icons/tune.svg</file>
+        <file>icons/undo.svg</file>
+        <file>icons/upload_file.svg</file>
+        <file>icons/warning.svg</file>
+        <file>icons/west.svg</file>
+        <file>icons/zoom_in.svg</file>
+        <file>icons/zoom_out.svg</file>
+    </qresource>
 </RCC>

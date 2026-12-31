@@ -25,8 +25,8 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Core Gui Widgets Svg)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Core Gui Widgets Svg)
 
 get_target_property(_vtm_qt_core_type Qt${QT_VERSION_MAJOR}::Core TYPE)
 if(_vtm_qt_core_type STREQUAL "STATIC_LIBRARY")
@@ -72,7 +72,7 @@ target_include_directories(vtm_core PUBLIC ${ADDITIONAL_DIRS})
 target_link_libraries(
   vtm_core
   PUBLIC Qt${QT_VERSION_MAJOR}::Core Qt${QT_VERSION_MAJOR}::Gui
-         Qt${QT_VERSION_MAJOR}::Widgets)
+         Qt${QT_VERSION_MAJOR}::Widgets Qt${QT_VERSION_MAJOR}::Svg)
 
 if(MSVC)
   target_compile_options(vtm_core PRIVATE /utf-8)
@@ -101,7 +101,9 @@ if(VTM_QT_STATIC AND QT_VERSION_MAJOR EQUAL 6)
         Qt6::QCocoaIntegrationPlugin
         Qt6::QMacStylePlugin
         Qt6::QGifPlugin
-        Qt6::QICOPlugin)
+        Qt6::QICOPlugin
+        Qt6::QSvgPlugin
+        Qt6::QSvgIconPlugin)
   endif()
 endif()
 

@@ -1,7 +1,7 @@
 set(CMAKE_AUTOMOC ON)
 
-find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Test Gui)
-find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test Gui)
+find_package(QT NAMES Qt6 Qt5 REQUIRED COMPONENTS Test Gui Svg)
+find_package(Qt${QT_VERSION_MAJOR} REQUIRED COMPONENTS Test Gui Svg)
 
 get_target_property(_vtm_qt_core_type Qt${QT_VERSION_MAJOR}::Core TYPE)
 if(_vtm_qt_core_type STREQUAL "STATIC_LIBRARY")

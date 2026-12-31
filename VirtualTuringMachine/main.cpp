@@ -11,6 +11,8 @@ int main(int argc, char *argv[])
     Q_INIT_RESOURCE(resources);
 
     QApplication a(argc, argv);
+    QApplication::setStyle("Fusion");
+    VmtTheme::ensureFontsLoaded();
 
     QApplication::setApplicationName("Virtual Turing Machine");
     QApplication::setOrganizationDomain("mai.ru");

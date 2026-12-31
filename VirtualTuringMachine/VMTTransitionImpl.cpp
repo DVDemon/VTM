@@ -80,7 +80,7 @@ VMTTransitionImpl::VMTTransitionImpl(std::weak_ptr<VMTComplexMachine> parent) :
     _drag_condition    = false;
 
     ScreenTools st;
-    _condition_width = st.GetFontSize();
+    _condition_width = qMax<size_t>(24, st.GetFontSize());
 }
 
 void VMTTransitionImpl::SetParent(std::weak_ptr<VMTComplexMachine> parent){
@@ -303,8 +303,8 @@ void VMTTransitionImpl::refreshPaintBounds()
         int height = static_cast<int>(_condition_width);
         const QString text = _conditions.GetAsString();
         if (!text.isEmpty()) {
-            width = static_cast<int>(_st.GetCellSize().width() * text.length());
-            height = static_cast<int>(_st.GetCellSize().height());
+            width = qMax<int>(_condition_width, text.length() * 8 + 20);
+            height = qMax<int>(_condition_width, 24);
         }
 
         QRect conditionRect(_conditions_point.x() - width / 2,
@@ -508,7 +508,7 @@ void VMTTransitionImpl::Paint(UICanvas& canvas, const QRect& rect){
             QString text = _conditions.GetAsString();
             canvas.FillRect(rect,this->_highlighted);
             //canvas.DrawRectAnimation(_bounds,true);
-            canvas.DrawText(text,_conditions_point,_condition_width/2,this->_highlighted);
+            canvas.DrawText(text,_conditions_point,static_cast<size_t>(_condition_width * 0.75),this->_highlighted);
 
            // canvas.DrawText(text,rect);
         } else {
@@ -834,9 +834,8 @@ QRect VMTTransitionImpl::GetConditionRectangle([[maybe_unused]] UICanvas& canvas
     QRect rect(_conditions_point.x(),_conditions_point.y(),_condition_width,_condition_width);
     QString text = _conditions.GetAsString();
     if(text.length()>0){
-        rect.setWidth(_st.GetCellSize().width()*text.length());
-        rect.setHeight(_st.GetCellSize().height());
-//      canvas.CalculateTextSize(text,rect);
+        rect.setWidth(qMax<int>(_condition_width, text.length() * 8 + 20));
+        rect.setHeight(qMax<int>(_condition_width, 24));
     }
 
     rect.moveLeft(rect.left()-rect.width()/2);
